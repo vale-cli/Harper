@@ -1,0 +1,95 @@
+name: Build + Test
+
+on: [push, pull_request]
+
+env:
+  # The Harper release the style is built from. Every generated rule, the
+  # tagger dictionary and the corpus all come out of this tree, so the port is
+  # only reproducible if it is pinned -- and only comparable across runs if it
+  # is pinned to a release rather than to a branch.
+  HARPER_REF: v2.7.0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: go.sum
+
+      - run: go vet ./...
+      - run: go test ./...
+
+      # The hand-written rules are the ones no generator checks. A rule that
+      # does not parse would otherwise be found by whoever installed it.
+      - name: Lint rules
+        run: |
+          pipx install yamllint
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' Harper/
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: go.sum
+
+      - name: Check out Harper
+        uses: actions/checkout@v4
+        with:
+          repository: Automattic/harper
+          ref: ${{ env.HARPER_REF }}
+          path: harper
+
+      # The dictionary is the expensive half of a build: harper-cli has to be
+      # compiled, then asked about every word it knows. Both depend only on
+      # the Harper release, so the answer is cached against it -- and when the
+      # cache hits, the Rust toolchain is not needed at all.
+      - name: Cache the dictionary
+        id: cache-dict
+        uses: actions/cache@v4
+        with:
+          path: generated/harper.dict
+          key: harper-dict-${{ runner.os }}-${{ env.HARPER_REF }}
+
+      - name: Build harper-cli
+        if: steps.cache-dict.outputs.cache-hit != 'true'
+        run: cargo build --release -p harper-cli
+        working-directory: harper
+
+      - name: Generate
+        run: make package HARPER=harper HARPER_REF=${{ env.HARPER_REF }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Harper.zip
+          path: dist/Harper.zip
+
+      # The package is checked for the shape `vale sync` expects, and every
+      # rule in it for being parseable YAML. One rule that fails to load takes
+      # the whole style down, so it is worth finding before a release.
+      #
+      # There is no `vale` run here yet: these rules use `model`, which no
+      # released Vale understands. Add one once a release does.
+      - name: Check the package
+        run: |
+          pipx install yamllint
+          unzip -q -o dist/Harper.zip -d pkg
+          test -f pkg/Harper/.vale.ini
+          test -f pkg/Harper/styles/config/dictionaries/harper.dict
+          test -n "$(ls pkg/Harper/styles/Harper/*.yml)"
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' \
+            pkg/Harper/styles/Harper/
+
+      - name: Upload style to release
+        uses: svenstaro/upload-release-action@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: dist/Harper.zip
