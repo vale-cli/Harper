@@ -164,3 +164,80 @@ func TestInlinePrefersTheLongestName(t *testing.T) {
 		}
 	}
 }
+
+// A format! message names Rust variables, and Vale prints a name it cannot
+// fill as written: `{phrase}` reached readers that way.
+func TestFillSwap(t *testing.T) {
+	cases := []struct {
+		name string
+		l    linter
+		want string
+	}{
+		{
+			name: "the correction, by the variable the suggestion uses",
+			l: linter{
+				message: "`{phrase}` should be written as two words.",
+				fix:     "suggestions: vec![Suggestion::replace_with_match_case(phrase.chars().collect(), x)],",
+			},
+			want: "%[1]s should be written as two words.",
+		},
+		{
+			name: "the correction, by a variable derived from it",
+			l: linter{
+				message: "Did you mean `{replacement}`?",
+				fix:     "suggestions: vec![Suggestion::replace_with_match_case(replacement_chars, y)],",
+			},
+			want: "Did you mean %[1]s?",
+		},
+		{
+			name: "anything else is the text that matched",
+			l: linter{
+				message: "`{word}` is not a word.",
+				fix:     "suggestions: vec![Suggestion::ReplaceWith(fixed)],",
+			},
+			want: "`%[2]s` is not a word.",
+		},
+		{
+			name: "a correction inside a longer phrase stays unfilled",
+			l: linter{
+				message: "Did you mean `{verb} allowed`?",
+				fix:     `suggestions: vec![Suggestion::ReplaceWith(format!("{verb} allowed"))],`,
+			},
+			want: "Did you mean `{verb} allowed`?",
+		},
+		{
+			name: "no variables",
+			l:    linter{message: "Use `a lot`."},
+			want: "Use `a lot`.",
+		},
+	}
+
+	for _, c := range cases {
+		if got := fillSwap(&c.l); got != c.want {
+			t.Errorf("%s: fillSwap = %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	if !hasHole("Did you mean `{verb} allowed`?") || hasHole("Did you mean %[1]s?") {
+		t.Error("hasHole misjudged a message")
+	}
+}
+
+// A rule that reports without fixing has nothing to fill a variable with,
+// so it says what the linter is for instead.
+func TestDetectOnlyDropsUnfillableMessage(t *testing.T) {
+	l := &linter{
+		name:    "AskNoPreposition",
+		message: "The verb `to {verb} someone` should not be preceded by the preposition `to`.",
+		purpose: "Identifies sequences like `ask to us`.",
+	}
+	seq := []token{{pattern: []string{"ask"}}, {pattern: []string{"to"}}, {pattern: []string{"us"}}}
+
+	out, err := detectOnly(l, [][]token{seq})
+	if err != nil {
+		t.Fatalf("detectOnly: %v", err)
+	}
+	if len(out) != 1 || hasHole(out[0]) || !strings.Contains(out[0], "Identifies sequences") {
+		t.Fatalf("detectOnly kept the variable or lost the rule:\n%v", out)
+	}
+}

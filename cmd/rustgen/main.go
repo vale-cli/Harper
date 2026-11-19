@@ -31,7 +31,13 @@ type linter struct {
 	name        string
 	description string
 	message     string
-	chain       string
+	// purpose is the description of a linter that declares it as `&str`,
+	// which stands in for a message nothing can fill.
+	purpose string
+	// fix is the Rust expression that builds the suggestion, when the
+	// message is a format! string: a variable it names is the correction.
+	fix   string
+	chain string
 	// parts holds sub-expressions the chain refers to by name.
 	parts map[string]string
 	tests []example
@@ -391,12 +397,13 @@ var defaultOff = map[string]bool{
 }
 
 var (
-	structRe = regexp.MustCompile(`pub struct (\w+)`)
-	descRe   = regexp.MustCompile(`(?s)fn description\(&self\) -> &'static str \{\s*"((?:[^"\\]|\\.)*)"`)
-	msgRe    = regexp.MustCompile(`message: "((?:[^"\\]|\\.)*)"`)
-	msgFmtRe = regexp.MustCompile(`message: format!\(\s*"((?:[^"\\]|\\.)*)"`)
-	litRe    = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
-	goodRe   = regexp.MustCompile(
+	structRe  = regexp.MustCompile(`pub struct (\w+)`)
+	descRe    = regexp.MustCompile(`(?s)fn description\(&self\) -> &'static str \{\s*"((?:[^"\\]|\\.)*)"`)
+	purposeRe = regexp.MustCompile(`(?s)fn description\(&self\) -> &str \{\s*"((?:[^"\\]|\\.)*)"`)
+	msgRe     = regexp.MustCompile(`message: "((?:[^"\\]|\\.)*)"`)
+	msgFmtRe  = regexp.MustCompile(`message: format!\(\s*"((?:[^"\\]|\\.)*)"`)
+	litRe     = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
+	goodRe    = regexp.MustCompile(
 		`(?s)assert_good_and_bad_suggestions\(\s*"((?:[^"\\]|\\.)*)"\s*,[^,]*,\s*&\[(.*?)\]`)
 	testRe = regexp.MustCompile(
 		`assert_suggestion_result\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*[\w:]+(?:::default\(\)|::new\(\))?\s*,\s*"((?:[^"\\]|\\.)*)"`)
@@ -472,7 +479,14 @@ func read(path string) (*linter, string) {
 	case msgRe.MatchString(src):
 		l.message = unquote(msgRe.FindStringSubmatch(src)[1])
 	case msgFmtRe.MatchString(src):
-		l.message = unquote(msgFmtRe.FindStringSubmatch(src)[1])
+		at := msgFmtRe.FindStringSubmatchIndex(src)
+		l.message = unquote(src[at[2]:at[3]])
+		if i := strings.LastIndex(src[:at[0]], "suggestions:"); i >= 0 {
+			l.fix = src[i:at[0]]
+		}
+		if d := purposeRe.FindStringSubmatch(src); d != nil {
+			l.purpose = unquote(d[1])
+		}
 	}
 
 	for _, t := range testRe.FindAllStringSubmatch(src, -1) {

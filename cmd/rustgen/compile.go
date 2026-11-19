@@ -647,7 +647,8 @@ func compile(l *linter) ([]string, error) {
 		return fromTests(l)
 	}
 
-	if l.message == "" {
+	// A sequence rule has nothing to fill a format! variable with.
+	if l.message == "" || hasHole(l.message) {
 		l.message = fmt.Sprintf("Did you mean %q?", strings.Join(to, " "))
 	}
 
@@ -693,6 +694,9 @@ func compile(l *linter) ([]string, error) {
 func detectOnly(l *linter, seqs [][]token) ([]string, error) {
 	// A linter that builds its message in code leaves none to copy, but its
 	// description says what it is for and is written for a reader.
+	if hasHole(l.message) {
+		l.message = l.purpose
+	}
 	if l.message == "" {
 		l.message = l.description
 	}
@@ -824,7 +828,7 @@ func fromTests(l *linter) ([]string, error) {
 	}
 	sort.Slice(swaps, func(i, j int) bool { return swaps[i][0] < swaps[j][0] })
 
-	if l.message == "" {
+	if l.message = fillSwap(l); l.message == "" || hasHole(l.message) {
 		l.message = "Did you mean %s?"
 	}
 

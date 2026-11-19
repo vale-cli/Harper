@@ -189,3 +189,36 @@ func renderDetect(l *linter, toks []token) string {
 
 	return b.String()
 }
+
+// holeRe finds a variable a Rust format! string prints, with the backticks
+// around it when it has them to itself.
+var holeRe = regexp.MustCompile("`\\{([a-z_][a-z0-9_]*)\\}`|\\{([a-z_][a-z0-9_]*)\\}")
+
+// hasHole reports whether a message still names a Rust variable. Vale would
+// print the name as written.
+func hasHole(msg string) bool {
+	return holeRe.MatchString(msg)
+}
+
+// fillSwap rewrites the variables in a substitution rule's message as the
+// two values Vale has for it: the correction, when the variable is one the
+// suggestion is built from, and otherwise the text that matched. Vale quotes
+// the correction itself, so that one loses its backticks.
+func fillSwap(l *linter) string {
+	return holeRe.ReplaceAllStringFunc(l.message, func(hole string) string {
+		m := holeRe.FindStringSubmatch(hole)
+		name, ticked := m[1], true
+		if name == "" {
+			name, ticked = m[2], false
+		}
+
+		if !regexp.MustCompile(`\b` + name).MatchString(l.fix) {
+			return strings.Replace(hole, "{"+name+"}", "%[2]s", 1)
+		}
+		if ticked {
+			return "%[1]s"
+		}
+		// Part of a longer phrase, which Vale cannot quote around.
+		return hole
+	})
+}
