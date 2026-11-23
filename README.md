@@ -77,22 +77,23 @@ then run `vale sync`:
 StylesPath = styles
 MinAlertLevel = suggestion
 
-Packages = https://github.com/vale-cli/Harper/releases/latest/download/Harper.zip
+Packages = Harper
 
 [*.{md,txt}]
 BasedOnStyles = Harper
 ```
 
-The URL is spelled out because Vale resolves a bare package name against its
-own [library][library], which this style is not in. `…/releases/download/TAG/`
-pins a release, and a path like `dist/Harper.zip` reads a local archive.
+`Harper` is in the [package library][library], so the name is enough. To pin
+a version, give its release URL instead:
+`https://github.com/vale-cli/Harper/releases/download/<version>/Harper.zip`. A
+path like `dist/Harper.zip` reads a local archive.
 
 Install it as a package rather than by hand: the part-of-speech rules need the
 tagger dictionary the package carries in `styles/config/dictionaries/`, and
 copying the rule files alone leaves them quietly matching nothing.
 
 [packages]: https://vale.sh/docs/keys/packages
-[library]: https://github.com/errata-ai/styles
+[library]: https://vale.sh/explorer
 
 ## 🔧 How the rules are built
 
