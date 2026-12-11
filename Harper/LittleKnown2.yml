@@ -17,4 +17,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '(?<=\b(?:it''s|its)\s)a\b(?=\s+little[\s-]known\s+that\b)'
+  - '(?<=\b(?:it''s|its)\s)a\b(?=(?!\s*\n\s*\n)\s+little[\s-]known(?!\s*\n\s*\n)\s+that\b)'

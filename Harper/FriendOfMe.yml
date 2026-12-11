@@ -22,4 +22,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '\b(?:friend|friends|enemy|enemies)\s+of\s+(?:me|you|him|us|them)\b'
+  - '\b(?:friend|friends|enemy|enemies)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+(?:me|you|him|us|them)\b'

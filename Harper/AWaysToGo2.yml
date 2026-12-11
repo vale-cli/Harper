@@ -14,7 +14,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '\bhaving(?=\s+ways\s+to\s+go\b(?:\s*[.?!,;:]|\s*$|\s+(?:before|but|though|in\s+order\s+to|to\s+be)\b))': "having a"
-  '\bhave(?=\s+ways\s+to\s+go\b(?:\s*[.?!,;:]|\s*$|\s+(?:before|but|though|in\s+order\s+to|to\s+be)\b))': "have a"
-  '\bhas(?=\s+ways\s+to\s+go\b(?:\s*[.?!,;:]|\s*$|\s+(?:before|but|though|in\s+order\s+to|to\s+be)\b))': "has a"
-  '\bhad(?=\s+ways\s+to\s+go\b(?:\s*[.?!,;:]|\s*$|\s+(?:before|but|though|in\s+order\s+to|to\s+be)\b))': "had a"
+  '\bhaving(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b(?:\s*[.?!,;:]|\s*$|(?!\s*\n\s*\n)\s+(?:before|but|though|in(?!\s*\n\s*\n)\s+order(?!\s*\n\s*\n)\s+to|to(?!\s*\n\s*\n)\s+be)\b))': "having a"
+  '\bhave(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b(?:\s*[.?!,;:]|\s*$|(?!\s*\n\s*\n)\s+(?:before|but|though|in(?!\s*\n\s*\n)\s+order(?!\s*\n\s*\n)\s+to|to(?!\s*\n\s*\n)\s+be)\b))': "have a"
+  '\bhas(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b(?:\s*[.?!,;:]|\s*$|(?!\s*\n\s*\n)\s+(?:before|but|though|in(?!\s*\n\s*\n)\s+order(?!\s*\n\s*\n)\s+to|to(?!\s*\n\s*\n)\s+be)\b))': "has a"
+  '\bhad(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b(?:\s*[.?!,;:]|\s*$|(?!\s*\n\s*\n)\s+(?:before|but|though|in(?!\s*\n\s*\n)\s+order(?!\s*\n\s*\n)\s+to|to(?!\s*\n\s*\n)\s+be)\b))': "had a"

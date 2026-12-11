@@ -18,4 +18,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '\b(?:jump|jumped|jumping|jumps)\s+(?:(?:an?)\s+guns?|the\s+guns)\b'
+  - '\b(?:jump|jumped|jumping|jumps)(?!\s*\n\s*\n)\s+(?:(?:an?)(?!\s*\n\s*\n)\s+guns?|the(?!\s*\n\s*\n)\s+guns)\b'

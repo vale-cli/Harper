@@ -10,4 +10,4 @@ message: "Use the gerund form of the verb after `despite`."
 level: warning
 ignorecase: true
 tokens:
-  - 'despite\s+(?:i|we|you|he|she|it|they)\s+(?:am|are|is|was|were)'
+  - 'despite(?!\s*\n\s*\n)\s+(?:i|we|you|he|she|it|they)(?!\s*\n\s*\n)\s+(?:am|are|is|was|were)'

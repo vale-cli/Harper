@@ -25,6 +25,6 @@ action:
   name: replace
 swap:
   '\bofcourse\b': "of course"
-  '\bo\s+course\b': "of course"
-  '(?<!\b(?:kind|sort)\s)\bof\s+(?:curse|corse)\b': "of course"
-  '(?<![A-Za-z0-9]\s{0,4})\boff\s+(?:course|coarse)\b': "of course"
+  '\bo(?!\s*\n\s*\n)\s+course\b': "of course"
+  '(?<!\b(?:kind|sort)\s)\bof(?!\s*\n\s*\n)\s+(?:curse|corse)\b': "of course"
+  '(?<![A-Za-z0-9]\s{0,4})\boff(?!\s*\n\s*\n)\s+(?:course|coarse)\b': "of course"

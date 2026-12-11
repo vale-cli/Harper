@@ -13,4 +13,4 @@ message: "Invert the subject and the verb after `not only`."
 level: warning
 ignorecase: true
 tokens:
-  - 'not\s+only\s+(?:i|we|you|he|she|it|they)\s+(?:am|are|is|was|were)'
+  - 'not(?!\s*\n\s*\n)\s+only(?!\s*\n\s*\n)\s+(?:i|we|you|he|she|it|they)(?!\s*\n\s*\n)\s+(?:am|are|is|was|were)'

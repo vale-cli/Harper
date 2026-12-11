@@ -25,4 +25,4 @@ nonword: true
 action:
   name: replace
 swap:
-  'here\s+by(?=\s+(?:declare|declares|declared|certify|certifies|certified|state|states|stated|acknowledge|acknowledges|acknowledged|authorize|authorizes|authorized|authorise|grant|grants|granted|confirm|confirms|confirmed|agree|agrees|agreed|resign|resolve|resolved|give\s+notice|submit|waive)\b)': "hereby"
+  'here(?!\s*\n\s*\n)\s+by(?=(?!\s*\n\s*\n)\s+(?:declare|declares|declared|certify|certifies|certified|state|states|stated|acknowledge|acknowledges|acknowledged|authorize|authorizes|authorized|authorise|grant|grants|granted|confirm|confirms|confirmed|agree|agrees|agreed|resign|resolve|resolved|give(?!\s*\n\s*\n)\s+notice|submit|waive)\b)': "hereby"

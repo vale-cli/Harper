@@ -34,4 +34,4 @@ nonword: true
 action:
   name: replace
 swap:
-  '\beach\s+others\b(?![\u2019''])(?=\s+[A-Za-z])': "each other's"
+  '\beach(?!\s*\n\s*\n)\s+others\b(?![\u2019''])(?=(?!\s*\n\s*\n)\s+[A-Za-z])': "each other's"

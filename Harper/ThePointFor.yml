@@ -20,4 +20,4 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<=\b(?:is|was|what''s|whats)\s+the\s+point\s)for\b(?!\s+which\b)': "of"
+  '(?<=\b(?:is|was|what''s|whats)(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+point\s)for\b(?!(?!\s*\n\s*\n)\s+which\b)': "of"

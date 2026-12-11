@@ -18,7 +18,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<=\b(?:run|ran|running|runs)\s+into\s+)further\s+troubles\b': "further trouble"
-  '(?<=\b(?:run|ran|running|runs)\s+into\s+)a\s+trouble\b': "trouble"
-  '(?<=\b(?:run|ran|running|runs)\s+into\s+)troubles\b': "trouble"
-  '(?<=\b(?:run|ran|running|runs)\s+into\s+)problem\b': "problems"
+  '(?<=\b(?:run|ran|running|runs)(?!\s*\n\s*\n)\s+into(?!\s*\n\s*\n)\s+)further(?!\s*\n\s*\n)\s+troubles\b': "further trouble"
+  '(?<=\b(?:run|ran|running|runs)(?!\s*\n\s*\n)\s+into(?!\s*\n\s*\n)\s+)a(?!\s*\n\s*\n)\s+trouble\b': "trouble"
+  '(?<=\b(?:run|ran|running|runs)(?!\s*\n\s*\n)\s+into(?!\s*\n\s*\n)\s+)troubles\b': "trouble"
+  '(?<=\b(?:run|ran|running|runs)(?!\s*\n\s*\n)\s+into(?!\s*\n\s*\n)\s+)problem\b': "problems"

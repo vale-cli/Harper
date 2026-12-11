@@ -34,8 +34,8 @@ ignorecase: true
 nonword: true
 tokens:
   # A preposition other than `in`, or a determiner other than `the`.
-  - '\b(?:shoot|shooting|shoots|shot|shooted)\s+(?:myself|yourself|himself|herself|itself|oneself|ourselves|yourselves|themselves)\s+(?!in\s+the\b)(?:in|on|at|through|into|onto|over|under|around)\s+(?:the|a|an|his|her|its|their|my|your|our)\s+(?:foot|feet|leg|legs)\b'
+  - '\b(?:shoot|shooting|shoots|shot|shooted)(?!\s*\n\s*\n)\s+(?:myself|yourself|himself|herself|itself|oneself|ourselves|yourselves|themselves)(?!\s*\n\s*\n)\s+(?!in(?!\s*\n\s*\n)\s+the\b)(?:in|on|at|through|into|onto|over|under|around)(?!\s*\n\s*\n)\s+(?:the|a|an|his|her|its|their|my|your|our)(?!\s*\n\s*\n)\s+(?:foot|feet|leg|legs)\b'
   # Singular `leg` is never exempt, whatever the pronoun.
-  - '\b(?:shoot|shooting|shoots|shot|shooted)\s+(?:myself|yourself|himself|herself|itself|oneself|ourselves|yourselves|themselves)\s+in\s+the\s+leg\b'
+  - '\b(?:shoot|shooting|shoots|shot|shooted)(?!\s*\n\s*\n)\s+(?:myself|yourself|himself|herself|itself|oneself|ourselves|yourselves|themselves)(?!\s*\n\s*\n)\s+in(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+leg\b'
   # A plural body part needs a plural pronoun to be exempt.
-  - '\b(?:shoot|shooting|shoots|shot|shooted)\s+(?:myself|yourself|himself|herself|itself|oneself)\s+in\s+the\s+(?:feet|legs)\b'
+  - '\b(?:shoot|shooting|shoots|shot|shooted)(?!\s*\n\s*\n)\s+(?:myself|yourself|himself|herself|itself|oneself)(?!\s*\n\s*\n)\s+in(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+(?:feet|legs)\b'

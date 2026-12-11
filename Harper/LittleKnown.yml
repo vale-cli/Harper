@@ -22,7 +22,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '\bit''s\s+little\s+known\s+fact\b': "it's a little known fact"
-  '\bit''s\s+little-known\s+fact\b': "it's a little-known fact"
-  '\bits\s+little\s+known\s+fact\b': "its a little known fact"
-  '\bits\s+little-known\s+fact\b': "its a little-known fact"
+  '\bit''s(?!\s*\n\s*\n)\s+little(?!\s*\n\s*\n)\s+known(?!\s*\n\s*\n)\s+fact\b': "it's a little known fact"
+  '\bit''s(?!\s*\n\s*\n)\s+little-known(?!\s*\n\s*\n)\s+fact\b': "it's a little-known fact"
+  '\bits(?!\s*\n\s*\n)\s+little(?!\s*\n\s*\n)\s+known(?!\s*\n\s*\n)\s+fact\b': "its a little known fact"
+  '\bits(?!\s*\n\s*\n)\s+little-known(?!\s*\n\s*\n)\s+fact\b': "its a little-known fact"

@@ -17,4 +17,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '(?<!\b(?:i|we|you|he|she|it|they)\s)(?<!\b(?:my|your|his|her|its|our|their)\s\w+\s)\bnor\s+(?:i|we|you|he|she|it|they)\s+(?:can|could|will|would|shall|should|may|might|must)'
+  - '(?<!\b(?:i|we|you|he|she|it|they)\s)(?<!\b(?:my|your|his|her|its|our|their)\s\w+\s)\bnor(?!\s*\n\s*\n)\s+(?:i|we|you|he|she|it|they)(?!\s*\n\s*\n)\s+(?:can|could|will|would|shall|should|may|might|must)\b'

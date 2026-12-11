@@ -19,7 +19,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<=\bstill\s)having(?=\s+ways\s+to\s+go\b)': "having a"
-  '(?<=\bstill\s)have(?=\s+ways\s+to\s+go\b)': "have a"
-  '(?<=\bstill\s)has(?=\s+ways\s+to\s+go\b)': "has a"
-  '(?<=\bstill\s)had(?=\s+ways\s+to\s+go\b)': "had a"
+  '(?<=\bstill\s)having(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b)': "having a"
+  '(?<=\bstill\s)have(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b)': "have a"
+  '(?<=\bstill\s)has(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b)': "has a"
+  '(?<=\bstill\s)had(?=(?!\s*\n\s*\n)\s+ways(?!\s*\n\s*\n)\s+to(?!\s*\n\s*\n)\s+go\b)': "had a"

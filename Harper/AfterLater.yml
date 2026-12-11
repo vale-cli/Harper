@@ -20,4 +20,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '\bafter\s+(?:(?:about|almost|approximately|around|circa|exactly|just|maybe|nearly|only|perhaps|precisely|probably|roughly)\s+)?(?:[0-9]+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\s+(?:second|seconds|minute|minutes|hour|hours|day|days|week|weeks|fortnight|fortnights|month|months|year|years|decade|decades|century|centuries)\s+later\b'
+  - '\bafter(?!\s*\n\s*\n)\s+(?:(?:about|almost|approximately|around|circa|exactly|just|maybe|nearly|only|perhaps|precisely|probably|roughly)(?!\s*\n\s*\n)\s+)?(?:[0-9]+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?!\s*\n\s*\n)\s+(?:second|seconds|minute|minutes|hour|hours|day|days|week|weeks|fortnight|fortnights|month|months|year|years|decade|decades|century|centuries)(?!\s*\n\s*\n)\s+later\b'

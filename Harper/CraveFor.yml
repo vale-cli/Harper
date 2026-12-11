@@ -22,7 +22,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '\bcrave\s+for\b': "crave"
-  '\bcraved\s+for\b': "craved"
-  '\bcraves\s+for\b': "craves"
-  "(?<=\\b(?:am|is|are|was|were|be|been|i'm|we're|you're|he's|she's|it's|they're)\\s)craving\\s+for\\b": "craving"
+  '\bcrave(?!\s*\n\s*\n)\s+for\b': "crave"
+  '\bcraved(?!\s*\n\s*\n)\s+for\b': "craved"
+  '\bcraves(?!\s*\n\s*\n)\s+for\b': "craves"
+  "(?<=\\b(?:am|is|are|was|were|be|been|i'm|we're|you're|he's|she's|it's|they're)\\s)craving(?!\\s*\\n\\s*\\n)\\s+for\\b": "craving"

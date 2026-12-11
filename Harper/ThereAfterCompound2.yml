@@ -27,4 +27,4 @@ action:
   params:
     - "thereafter"
 tokens:
-  - '\bthere\s+after\b(?=\s+(?:can|could|will|would|shall|should|may|might|must|came|come|comes|is|are|was|were|do|does|did|has|have|had)\b)'
+  - '\bthere(?!\s*\n\s*\n)\s+after\b(?=(?!\s*\n\s*\n)\s+(?:can|could|will|would|shall|should|may|might|must|came|come|comes|is|are|was|were|do|does|did|has|have|had)\b)'

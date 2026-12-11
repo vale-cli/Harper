@@ -17,5 +17,5 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<=\bhow\s+does\s+(?:it|this|that|he|she|one)\s)compare[ds]\b': "compare"
-  '(?<=\bhow\s+do\s+(?:these|they|those)\s)compare[ds]\b': "compare"
+  '(?<=\bhow(?!\s*\n\s*\n)\s+does(?!\s*\n\s*\n)\s+(?:it|this|that|he|she|one)\s)compare[ds]\b': "compare"
+  '(?<=\bhow(?!\s*\n\s*\n)\s+do(?!\s*\n\s*\n)\s+(?:these|they|those)\s)compare[ds]\b': "compare"

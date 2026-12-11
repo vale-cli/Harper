@@ -18,4 +18,4 @@ message: "`since` takes a point in time; use `for` with a length of time."
 level: warning
 ignorecase: true
 tokens:
-  - 'since\s+(?:\d+|an?|a\s+couple(?:\s+of)?|(?:a\s+)?few|several|many|some|numerous|countless|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)(?!\s+(?:ago|old)\b)'
+  - 'since(?!\s*\n\s*\n)\s+(?:\d+|an?|a(?!\s*\n\s*\n)\s+couple(?:(?!\s*\n\s*\n)\s+of)?|(?:a(?!\s*\n\s*\n)\s+)?few|several|many|some|numerous|countless|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?!\s*\n\s*\n)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)(?!(?!\s*\n\s*\n)\s+(?:ago|old)\b)'

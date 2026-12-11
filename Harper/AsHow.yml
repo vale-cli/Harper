@@ -15,4 +15,4 @@ message: "Consider rephrasing to `as to how`."
 level: warning
 ignorecase: true
 tokens:
-  - '(?<!\bsame\s)(?<!\bas\s\w{1,20}\s)as\s+how'
+  - '(?<!\bsame\s)(?<!\bas\s\w{1,20}\s)as(?!\s*\n\s*\n)\s+how'

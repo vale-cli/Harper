@@ -16,8 +16,8 @@ nonword: true
 action:
   name: replace
 swap:
-  '\brise\s+the\s+ranks\b': "rise through the ranks"
-  '\brisen\s+the\s+ranks\b': "risen through the ranks"
-  '\brising\s+the\s+ranks\b': "rising through the ranks"
-  '\brose\s+the\s+ranks\b': "rose through the ranks"
-  '\brised\s+the\s+ranks\b': "rose through the ranks"
+  '\brise(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+ranks\b': "rise through the ranks"
+  '\brisen(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+ranks\b': "risen through the ranks"
+  '\brising(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+ranks\b': "rising through the ranks"
+  '\brose(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+ranks\b': "rose through the ranks"
+  '\brised(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+ranks\b': "rose through the ranks"

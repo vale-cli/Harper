@@ -21,6 +21,6 @@ nonword: true
 action:
   name: replace
 swap:
-  '\bn(?:o|or)\s+harm,?\s+n(?:o|or)\s+fowl\b': "no harm, no foul"
-  '\bnor\s+harm,?\s+n(?:o|or)\s+foul\b': "no harm, no foul"
-  '\bno\s+harm,?\s+nor\s+foul\b': "no harm, no foul"
+  '\bn(?:o|or)(?!\s*\n\s*\n)\s+harm,?(?!\s*\n\s*\n)\s+n(?:o|or)(?!\s*\n\s*\n)\s+fowl\b': "no harm, no foul"
+  '\bnor(?!\s*\n\s*\n)\s+harm,?(?!\s*\n\s*\n)\s+n(?:o|or)(?!\s*\n\s*\n)\s+foul\b': "no harm, no foul"
+  '\bno(?!\s*\n\s*\n)\s+harm,?(?!\s*\n\s*\n)\s+nor(?!\s*\n\s*\n)\s+foul\b': "no harm, no foul"

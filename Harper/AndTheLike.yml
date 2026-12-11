@@ -21,4 +21,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '\b(?:and|or|an)\s+(?:(?:the\s+)?(?:alikes|alike)|the\s+likes)\b'
+  - '\b(?:and|or|an)(?!\s*\n\s*\n)\s+(?:(?:the(?!\s*\n\s*\n)\s+)?(?:alikes|alike)|the(?!\s*\n\s*\n)\s+likes)\b'

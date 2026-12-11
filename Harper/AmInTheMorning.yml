@@ -22,4 +22,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '(?<![A-Za-z])[ap]\.?m\.?\s+(?:in\s+the\s+(?:morning|afternoon|evening|night)|at\s+night)\b'
+  - '(?<![A-Za-z])[ap]\.?m\.?(?!\s*\n\s*\n)\s+(?:in(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+(?:morning|afternoon|evening|night)|at(?!\s*\n\s*\n)\s+night)\b'

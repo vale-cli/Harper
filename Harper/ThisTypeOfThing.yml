@@ -35,14 +35,14 @@ ignorecase: true
 nonword: true
 tokens:
   # Singular determiner, singular type, plural thing.
-  - '\b(?:this|that)\s+(?:kind|sort|type)\s+of\s+things\b'
+  - '\b(?:this|that)(?!\s*\n\s*\n)\s+(?:kind|sort|type)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+things\b'
   # Singular determiner, plural type, singular thing.
-  - '\b(?:this|that)\s+(?:kinds|sorts|types)\s+of\s+thing\b'
+  - '\b(?:this|that)(?!\s*\n\s*\n)\s+(?:kinds|sorts|types)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+thing\b'
   # Singular determiner, plural type, plural thing.
-  - '\b(?:this|that)\s+(?:kinds|sorts|types)\s+of\s+things\b'
+  - '\b(?:this|that)(?!\s*\n\s*\n)\s+(?:kinds|sorts|types)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+things\b'
   # Plural determiner, singular type, singular thing.
-  - '\b(?:these|those)\s+(?:kind|sort|type)\s+of\s+thing\b'
+  - '\b(?:these|those)(?!\s*\n\s*\n)\s+(?:kind|sort|type)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+thing\b'
   # Plural determiner, singular type, plural thing.
-  - '\b(?:these|those)\s+(?:kind|sort|type)\s+of\s+things\b'
+  - '\b(?:these|those)(?!\s*\n\s*\n)\s+(?:kind|sort|type)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+things\b'
   # Plural determiner, plural type, singular thing.
-  - '\b(?:these|those)\s+(?:kinds|sorts|types)\s+of\s+thing\b'
+  - '\b(?:these|those)(?!\s*\n\s*\n)\s+(?:kinds|sorts|types)(?!\s*\n\s*\n)\s+of(?!\s*\n\s*\n)\s+thing\b'

@@ -32,14 +32,14 @@ tokens:
   # overlap, and reporting the idiom instead would land beside Harper's span
   # rather than on it. These were the 5 false positives left after the first
   # pass at this rule.
-  - '\b(?:at|on|of|by|with|from|to|since|during|through|about|into|is|it)(?=\s+this\s+day\s+and\s+age\b)'
+  - '\b(?:at|on|of|by|with|from|to|since|during|through|about|into|is|it)(?=(?!\s*\n\s*\n)\s+this(?!\s*\n\s*\n)\s+day(?!\s*\n\s*\n)\s+and(?!\s*\n\s*\n)\s+age\b)'
   # No preposition at all: nothing to point at but the idiom itself.
-  - '(?<!\b(?:in|for|at|on|of|by|with|from|to|since|during|through|about|into|is|it)\s)\bthis\s+day\s+and\s+age\b'
+  - '(?<!\b(?:in|for|at|on|of|by|with|from|to|since|during|through|about|into|is|it)\s)\bthis(?!\s*\n\s*\n)\s+day(?!\s*\n\s*\n)\s+and(?!\s*\n\s*\n)\s+age\b'
   # `these` is always wrong -- the idiom is singular.
-  - '\bthese\s+(?:day|days)\s+(?:and|in|an|on|of)\s+(?:age|ages)\b'
+  - '\bthese(?!\s*\n\s*\n)\s+(?:day|days)(?!\s*\n\s*\n)\s+(?:and|in|an|on|of)(?!\s*\n\s*\n)\s+(?:age|ages)\b'
   # Plural `days`.
-  - '\bthis\s+days\s+(?:and|in|an|on|of)\s+(?:age|ages)\b'
+  - '\bthis(?!\s*\n\s*\n)\s+days(?!\s*\n\s*\n)\s+(?:and|in|an|on|of)(?!\s*\n\s*\n)\s+(?:age|ages)\b'
   # Wrong connector: `in`, `an`, `on`, `of` where `and` belongs.
-  - '\bthis\s+day\s+(?:in|an|on|of)\s+(?:age|ages)\b'
+  - '\bthis(?!\s*\n\s*\n)\s+day(?!\s*\n\s*\n)\s+(?:in|an|on|of)(?!\s*\n\s*\n)\s+(?:age|ages)\b'
   # Plural `ages`.
-  - '\bthis\s+day\s+and\s+ages\b'
+  - '\bthis(?!\s*\n\s*\n)\s+day(?!\s*\n\s*\n)\s+and(?!\s*\n\s*\n)\s+ages\b'

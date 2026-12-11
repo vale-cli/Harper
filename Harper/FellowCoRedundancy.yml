@@ -25,4 +25,4 @@ level: warning
 ignorecase: true
 nonword: true
 tokens:
-  - '\bfellow\s+co[\s-]?(?:admins?|chairs?|conspirators?|equals?|founders?|hosts?|interns?|leaders?|organisers?|organizers?|pilots?|workers?)\b'
+  - '\bfellow(?!\s*\n\s*\n)\s+co[\s-]?(?:admins?|chairs?|conspirators?|equals?|founders?|hosts?|interns?|leaders?|organisers?|organizers?|pilots?|workers?)\b'

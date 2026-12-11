@@ -22,4 +22,4 @@ nonword: true
 action:
   name: replace
 swap:
-  "(?<=\\b(?:am|is|are|was|were|be|been|being|i'm|im|we're|were|you're|youre|he's|hes|she's|shes|it's|its|they're|theyre)\\s)no\\s+match\\s+(?!for\\b)[a-z]+\\b": "no match for"
+  "(?<=\\b(?:am|is|are|was|were|be|been|being|i'm|im|we're|were|you're|youre|he's|hes|she's|shes|it's|its|they're|theyre)\\s)no(?!\\s*\\n\\s*\\n)\\s+match(?!\\s*\\n\\s*\\n)\\s+(?!for\\b)[a-z]+\\b": "no match for"

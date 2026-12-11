@@ -24,4 +24,4 @@ action:
   params:
     - "book"
 tokens:
-  - '(?<=\b(?:all|done|everything|go|it|play|playing)\s+by\s+the\s+)books\b(?!'')'
+  - '(?<=\b(?:all|done|everything|go|it|play|playing)(?!\s*\n\s*\n)\s+by(?!\s*\n\s*\n)\s+the(?!\s*\n\s*\n)\s+)books\b(?!'')'

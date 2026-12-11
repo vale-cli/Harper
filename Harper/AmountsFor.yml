@@ -18,5 +18,5 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<=\b(?:that|which|it|this)\s)amounts\s+for\b': "accounts for"
-  '(?<=\b(?:they|can|could|may|might|must|should|will|would)\s)amount\s+for\b': "account for"
+  '(?<=\b(?:that|which|it|this)\s)amounts(?!\s*\n\s*\n)\s+for\b': "accounts for"
+  '(?<=\b(?:they|can|could|may|might|must|should|will|would)\s)amount(?!\s*\n\s*\n)\s+for\b': "account for"
