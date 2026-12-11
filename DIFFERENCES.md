@@ -9,7 +9,7 @@ where the two can still part ways on other text.
 | | |
 |---|---|
 | Harper | `v2.7.0`, commit `dc1182c` (`HARPER_REF` in the Makefile) |
-| Vale | built from `vale-cli/vale`, branch `v3`: commit `96031a58`, which no release has yet |
+| Vale | v3.31.0, built from commit `96031a58` |
 | Corpus | `corpus.txt`, 667,584 bytes, built by `cmd/corpusgen` from that checkout |
 | Measured on | 2026-12-11, Apple M1, macOS 15.7.9 |
 

@@ -67,9 +67,9 @@ several lengths becomes a numbered family.
 
 ## 🚀 Getting started
 
-Needs a Vale newer than v3.30.0: the `script` rules import the style's own
+Needs Vale v3.31.0 or later: the `script` rules import the style's own
 modules, build their expressions in `setup` and match them with Vale's pattern
-finder, none of which v3.30.0 has.
+finder.
 
 It ships as a Vale [package][packages]. Name it in `.vale.ini` or `_vale.ini`,
 then run `vale sync`:

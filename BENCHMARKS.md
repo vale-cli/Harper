@@ -6,7 +6,7 @@ What this style costs to run, beside what Harper costs on the same files.
 
 | | |
 |---|---|
-| Vale | built from `vale-cli/vale`, branch `v3`: commit `96031a58`, which no release has yet |
+| Vale | v3.31.0, built from commit `96031a58` |
 | This style | `dist/Harper.zip`, built by `make package`: 826 rules |
 | Harper | `harper-cli` from `v2.7.0`, commit `dc1182c`, release build |
 | Machine | Apple M1, 8 cores, macOS 15.7.9 |
