@@ -358,7 +358,7 @@ func render(r rule) string {
 		fmt.Fprintf(&b, "#\n# %s\n", strings.ReplaceAll(r.description, "\n", " "))
 	}
 	fmt.Fprintf(&b, "extends: substitution\n")
-	fmt.Fprintf(&b, "message: %s\n", yamlString(r.message))
+	fmt.Fprintf(&b, "message: %s\n", yamlString(rx.Message(r.message)))
 	fmt.Fprintf(&b, "level: warning\n")
 	fmt.Fprintf(&b, "ignorecase: true\n")
 	if r.matchCase {

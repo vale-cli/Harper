@@ -16,3 +16,10 @@ func TestGapIsTheExpectedFragment(t *testing.T) {
 		t.Errorf("Gap = %q, want %q", Gap, want)
 	}
 }
+
+func TestMessageCorrectsHarperTypos(t *testing.T) {
+	got := Message("It is more idiomatic to hypenate `rapid-fire`.")
+	if want := "It is more idiomatic to hyphenate `rapid-fire`."; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

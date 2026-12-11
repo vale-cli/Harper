@@ -898,7 +898,7 @@ func renderSequence(name string, c *compiledRule, seq []token) (string, error) {
 
 	writeHeader(&b, c.name, c.description)
 	fmt.Fprintf(&b, "extends: sequence\n")
-	fmt.Fprintf(&b, "message: %s\n", yamlString(c.message))
+	fmt.Fprintf(&b, "message: %s\n", yamlString(rx.Message(c.message)))
 	fmt.Fprintf(&b, "level: %s\n", c.level)
 	fmt.Fprintf(&b, "ignorecase: true\n")
 	if taggerModel != "" {
@@ -1015,7 +1015,7 @@ func renderExistence(name string, c *compiledRule, replacement string) string {
 
 	writeHeader(&b, name, c.description)
 	fmt.Fprintf(&b, "extends: existence\n")
-	fmt.Fprintf(&b, "message: %s\n", yamlString(c.message))
+	fmt.Fprintf(&b, "message: %s\n", yamlString(rx.Message(c.message)))
 	fmt.Fprintf(&b, "level: %s\n", c.level)
 	fmt.Fprintf(&b, "ignorecase: true\n")
 	if c.matchCase {
@@ -1073,7 +1073,7 @@ func render(name string, c *compiledRule) string {
 
 	writeHeader(&b, name, c.description)
 	fmt.Fprintf(&b, "extends: substitution\n")
-	fmt.Fprintf(&b, "message: %s\n", yamlString(c.message))
+	fmt.Fprintf(&b, "message: %s\n", yamlString(rx.Message(c.message)))
 	fmt.Fprintf(&b, "level: %s\n", c.level)
 	fmt.Fprintf(&b, "ignorecase: true\n")
 	if c.matchCase {

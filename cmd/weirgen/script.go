@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/errata-ai/harper/internal/rx"
 	"github.com/errata-ai/harper/internal/weir"
 )
 
@@ -43,7 +44,7 @@ func renderScript(name string, r *weir.Rule) (string, error) {
 	var b strings.Builder
 	writeHeader(&b, name, r.Var("description"))
 	fmt.Fprintf(&b, "extends: script\n")
-	fmt.Fprintf(&b, "message: %s\n", yamlString(r.Var("message")))
+	fmt.Fprintf(&b, "message: %s\n", yamlString(rx.Message(r.Var("message"))))
 	fmt.Fprintf(&b, "level: %s\n", level(r.Var("kind")))
 	fmt.Fprintf(&b, "scope: text\n")
 	fmt.Fprintf(&b, "timeout: 120\n")

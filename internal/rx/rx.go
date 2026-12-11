@@ -1,6 +1,8 @@
 // Package rx holds the regex fragments the generators share.
 package rx
 
+import "strings"
+
 // Gap is the whitespace between two words of a phrase.
 //
 // A phrase has to survive a wrapped line, so the gap crosses a single newline.
@@ -23,3 +25,18 @@ package rx
 // test; TestGapIsTheExpectedFragment pins the string instead, and the
 // behaviour is checked through Vale by `make measure`.
 const Gap = `(?!\s*\n\s*\n)\s+`
+
+// typos are misspellings in Harper's own messages, which the generators copy
+// word for word. A style that corrects prose cannot ship them.
+var typos = strings.NewReplacer(
+	"epxression", "expression",
+	"occasionaly", "occasionally",
+	"debats", "debates",
+	"signifcance", "significance",
+	"hypenate", "hyphenate",
+)
+
+// Message is a rule's message with Harper's typos corrected.
+func Message(s string) string {
+	return typos.Replace(s)
+}
