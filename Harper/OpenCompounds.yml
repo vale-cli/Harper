@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's OpenCompounds: two words run together.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`%s` should be written as two words."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  phrases := {
+    afew: "a few", alot: "a lot", aswell: "as well", atall: "at all",
+    atleast: "at least", eachother: "each other", incase: "in case",
+    infact: "in fact", infront: "in front", upto: "up to"
+  }
+  e := h.ready(x.set("afew", "alot", "aswell", "atall", "atleast", "eachother", "incase", "infact", "infront", "upto"))
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    // Not with a hyphen on either side, in the same chunk.
+    if m.s > m.lo && m.toks[m.s-1].t == "-" { return undefined }
+    if m.s + 1 < m.hi && m.toks[m.s+1].t == "-" { return undefined }
+    phrase := phrases[text.to_lower(t.t)]
+    // A name such as `InFront` capitalizes its second word.
+    c := t.t[text.index(phrase, " "):text.index(phrase, " ")+1]
+    if c != text.to_lower(c) { return undefined }
+    return {begin: m.begin, end: m.end, fix: h.match_case(phrase, t.t), args: [phrase]}
+  })

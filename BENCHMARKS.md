@@ -7,7 +7,7 @@ What this style costs to run, beside what Harper costs on the same files.
 | | |
 |---|---|
 | Vale | built from `vale-cli/vale`, branch `v3`: commit `96031a58`, which no release has yet |
-| This style | `dist/Harper.zip`, built by `make package`: 827 rules |
+| This style | `dist/Harper.zip`, built by `make package`: 826 rules |
 | Harper | `harper-cli` from `v2.7.0`, commit `dc1182c`, release build |
 | Machine | Apple M1, 8 cores, macOS 15.7.9 |
 | Measured on | 2026-12-11 |
@@ -15,7 +15,7 @@ What this style costs to run, beside what Harper costs on the same files.
 
 ```sh
 vale --output=line --no-global --config=bench.ini FILE
-harper-cli lint FILE
+harper-cli lint --ignore SpellCheck FILE
 ```
 
 ## 📏 Running the measurements
@@ -37,22 +37,22 @@ list of linters Harper ships disabled so a release that enables one fails here.
 
 ## ⏱️ Time
 
-Both tools run every rule they have, spelling included, in one process over
-one file.
+Both tools run every rule they have but spelling, in one process over one
+file. This style has no spelling rule, so Harper runs without its own.
 
 | input | size | this style, wall | this style, CPU | Harper, wall |
 |---|---|---|---|---|
-| empty | 0 B | 0.13 s | 0.29 s | 0.36 s |
-| `essay.md` | 11.4 KB | 0.42 s | 0.66 s | 1.60 s |
-| `bench.md` | 301 KB | 5.61 s | 6.91 s | 16.24 s |
-| `bench.adoc` | 301 KB | 5.46 s | 6.83 s | not measured |
-| `corpus.txt` | 668 KB | 22.45 s | 48.31 s | 20.88 s |
+| empty | 0 B | 0.15 s | 0.31 s | 0.39 s |
+| `essay.md` | 11.4 KB | 0.40 s | 0.67 s | 0.63 s |
+| `bench.md` | 301 KB | 5.22 s | 6.60 s | 4.83 s |
+| `bench.adoc` | 301 KB | 5.29 s | 6.51 s | not measured |
+| `corpus.txt` | 668 KB | 21.87 s | 44.54 s | 17.48 s |
 
 The empty file is the floor: start-up and rule compilation.
 
-`bench.md` and `bench.adoc` are [textbench][textbench]'s documents, which hold
-several thousand made-up words. Each is a spelling finding, and both tools
-spend much of their time there on those.
+`bench.md` and `bench.adoc` are [textbench][textbench]'s documents: ordinary
+technical writing with made-up words scattered through it, which neither tool
+reports here.
 
 `corpus.txt` is not prose. It is every sentence Harper's rules are tested
 against, one per paragraph, so it is far denser in errors than anything a
@@ -60,9 +60,9 @@ person writes, and a plain-text file is a single block to Vale. It is the
 input this port is scored on, not a workload. CPU exceeds wall clock there
 because rules run across cores on a large block.
 
-Where the time goes on `bench.md`: about 1 s is Vale and the 599 rules that
+Where the time goes on `bench.md`: about 1 s is Vale and the 597 rules that
 are plain checks, about 1 s is reading each paragraph into Harper's tokens and
-tags, and the rest is the 228 `script` rules and the memory they turn over. A
+tags, and the rest is the 229 `script` rules and the memory they turn over. A
 script rule builds its expression once, in its `setup`, and is not run on a
 block with none of the words the expression needs.
 
@@ -72,11 +72,11 @@ Peak resident set size, one run each:
 
 | input | this style | Harper |
 |---|---|---|
-| empty | 224 MB | 211 MB |
-| `essay.md` | 210 MB | 262 MB |
-| `bench.md` | 369 MB | 387 MB |
-| `bench.adoc` | 356 MB | not measured |
-| `corpus.txt` | 1,440 MB | 418 MB |
+| empty | 179 MB | 221 MB |
+| `essay.md` | 215 MB | 208 MB |
+| `bench.md` | 350 MB | 301 MB |
+| `bench.adoc` | 352 MB | not measured |
+| `corpus.txt` | 1,356 MB | 350 MB |
 
 The floor is the compiled rule set and the dictionary. The corpus is the
 outlier because it is one block: every paragraph's tokens are held at once for

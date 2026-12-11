@@ -1,0 +1,23 @@
+---
+# Hand-written from Harper's DotInitialisms: `ie` or `eg` before a mark.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Initialisms should have dot-separated letters."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  fixes := {ie: "i.e.", eg: "e.g."}
+  e := h.ready(x.seq(x.set("ie", "eg"), x.is("punctuation")))
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // Harper's words are exact: `IE` is not one.
+    fix := fixes[m.toks[m.s].t]
+    if is_undefined(fix) { return undefined }
+    return {begin: m.begin, end: m.end, fix: fix}
+  })

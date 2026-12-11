@@ -69,7 +69,7 @@ verify: check-ref package
 	go run ./cmd/offcheck -harper $(HARPER_CLI)
 
 # measure reports precision and recall against Harper itself, every rule on
-# both sides.
+# both sides but spelling.
 .PHONY: measure
 measure: $(CORPUS)
 	go run ./cmd/oracle -harper $(HARPER_CLI) $(CORPUS)

@@ -153,9 +153,11 @@ lexed := func(scope, from, to) {
 	i := 0
 	for i < n {
 		t := raw[i]
-		if t.k == "w" && len(t.t) == 1 && i + 2 < n && raw[i+1].t == "." {
+		// More of the document follows a stretch that is not its last.
+		more := to < len(scope) ? 1 : 0
+		if t.k == "w" && len(t.t) == 1 && i + 2 < n + more && raw[i+1].t == "." {
 			j := i
-			for j + 2 < n && raw[j].k == "w" && len(raw[j].t) == 1 && raw[j+1].t == "." { j += 2 }
+			for j + 2 < n + more && raw[j].k == "w" && len(raw[j].t) == 1 && raw[j+1].t == "." { j += 2 }
 			// With fewer than three tokens left in the document, Harper
 			// drops the periods and leaves the first letter as it was.
 			if n - j > 2 || to < len(scope) {
@@ -369,7 +371,8 @@ pos := func(toks, i) {
 	return t.pos
 }
 
-letters := "abcdefghijklmnopqrstuvwxyz'"
+// A space too: the dictionary holds `video game`.
+letters := "abcdefghijklmnopqrstuvwxyz' "
 
 // near reports whether the dictionary spells some word one edit from w.
 near := func(w) {

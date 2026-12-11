@@ -306,7 +306,8 @@ func assemble(root, style string) (string, func(), error) {
 }
 
 func runHarper(bin string, files []string) (map[finding]harperLint, error) {
-	args := append([]string{"lint", "--format", "json"}, files...)
+	// Spelling is left to Vale's own check, so Harper's is switched off.
+	args := append([]string{"lint", "--format", "json", "--ignore", "SpellCheck"}, files...)
 
 	// Harper's answer only changes with Harper or the corpus, and asking for
 	// it is most of a run. -cache keeps it between runs.

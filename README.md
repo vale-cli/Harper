@@ -45,18 +45,19 @@ Measured against Harper v2.7.0 over 652 KB of Harper's own test sentences:
 
 | | | |
 |---|--:|---|
-| 🎯 **Recall** | **100%** | of Harper's 10,348 findings, this style also makes |
+| 🎯 **Recall** | **100%** | of Harper's 8,483 findings, this style also makes |
 | ✅ **Precision** | **100%** | of this style's findings, Harper agrees with |
 
 | | |
 |---|--:|
-| 🎛️ Harper linters implemented | **823 of 823** |
-| 📦 Vale rules shipped | 827 |
-| ⚙️ Generated from Harper's source | 551 |
-| ✍️ Written by hand | 276 |
+| 🎛️ Harper linters implemented | **822 of 823** |
+| 📦 Vale rules shipped | 826 |
+| ⚙️ Generated from Harper's source | 549 |
+| ✍️ Written by hand | 277 |
 | 💤 Optional, off as in Harper | 9 |
 
-Spell checking is included. One linter can need several rules: a `sequence`
+The one left out is `SpellCheck`: spelling is `Vale.Spelling`'s job, and the
+score leaves it out on both sides. One linter can need several rules: a `sequence`
 matches a fixed number of tokens, so a generated linter accepting phrases of
 several lengths becomes a numbered family.
 

@@ -18,8 +18,8 @@ make measure
 ```
 
 ```
-harper findings : 10348
-we reproduced   : 10348
+harper findings : 8483
+we reproduced   : 8483
 we missed       : 0
 we invented     : 0
 
@@ -27,7 +27,9 @@ recall    100.0%
 precision 100.0%
 ```
 
-The comparison runs every rule on both sides, spelling included. Rerunning
+The comparison runs every rule on both sides but spelling: Harper's
+`SpellCheck` is not ported, since Vale has `Vale.Spelling`, and Harper runs
+without it. Rerunning
 against a different Harper changes every number here.
 
 Findings are matched by overlap on the same line, not by rule name. Two tools
@@ -55,8 +57,8 @@ agree with Harper as they are.
 
 **Harper reports one finding per span; this style reports one per rule.** When
 two of Harper's linters flag overlapping text it keeps one of them. Vale has
-no such pass, so `softwares` is reported here by both `SpellCheck` and
-`MassNouns`. The text flagged is the same; the count of alerts on it is not.
+no such pass, so one stretch of text can carry two alerts here where Harper
+shows one. The text flagged is the same; the count of alerts on it is not.
 
 **Three rules read a noun phrase Harper finds with a neural model.** The
 model is not ported. `HowTo` reads every word as outside a noun phrase,
