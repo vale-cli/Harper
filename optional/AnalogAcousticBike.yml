@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's AnalogAcousticBike: `acoustic bike` and `analog
+# bike` for one you pedal.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Consider a more standard term."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.opt(x.seq(x.indefinite_article(), x.ws())),
+    x.set("acoustic", "analog", "analogue"),
+    x.ws(),
+    x.set("bike", "bikes", "bicycle", "bicycles"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    b := m.toks[m.e-3].b
+    return {begin: b, end: m.end, fix: h.match_case("pedal" + scope[m.toks[m.e-2].b:m.end], scope[b:m.end])}
+  })

@@ -1,0 +1,18 @@
+---
+# Hand-written from Harper's EllipsisLength: an ellipsis of two dots, or of four or more.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: existence
+message: 'Horizontal ellipsis must have 3 dots.'
+level: warning
+ignorecase: true
+nonword: true
+action:
+  name: replace
+  params:
+    - '...'
+tokens:
+  - '(?<![.]|\b[A-Z])(?:\.\.|\.{4,})(?!\.)'
+  - '(?<=\b[A-Z]\.)(?:\.\.|\.{4,})(?!\.)'

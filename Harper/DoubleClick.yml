@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's DoubleClick: `double click` without its hyphen.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Add a hyphen to this command."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  click := x.seq(x.word("double"), x.ws(), x.set("click", "clicked", "clicking", "clicks"))
+  e := x.any_of(
+    x.seq(click, x.ws(), x.any_word()),
+    x.seq(click, x.is("punctuation")),
+    x.seq(click, x.ws(), x.kind(func(t) { return h.is.word(t) && !h.is.verb(t) })))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    a := m.toks[m.s]
+    b := m.toks[m.s+2]
+    return {begin: a.b, end: b.e, fix: h.match_case(a.t + "-" + b.t, scope[a.b:b.e])}
+  })

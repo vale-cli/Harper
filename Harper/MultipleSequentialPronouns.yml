@@ -1,0 +1,34 @@
+---
+# Hand-written from Harper's MultipleSequentialPronouns: pronouns in a row,
+# as left behind when a point of view is changed.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "There are too many personal pronouns in sequence here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  pronoun := x.kind(func(t) {
+    return is.subject_pronoun(t) || is.object_pronoun(t) || is.possessive_pronoun(t) || is.possessive_determiner(t)
+  })
+  e := x.seq(pronoun, x.one_or_more(x.seq(x.ws(), pronoun)))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    out := {begin: m.begin, end: m.end}
+    if m.e - m.s == 3 {
+      a := m.toks[m.s]
+      b := m.toks[m.s+2]
+      if is.object_pronoun(a) && (is.possessive_determiner(b) || is.subject_pronoun(b)) { return undefined }
+      if is.possessive_determiner(a) && (b.t == "US" || b.t == "IT") { return undefined }
+      if a.t == "US" && is.subject_pronoun(b) { return undefined }
+      out.fix = a.t
+    }
+    return out
+  })

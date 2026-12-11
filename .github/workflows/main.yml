@@ -55,8 +55,10 @@ jobs:
         id: cache-dict
         uses: actions/cache@v4
         with:
-          path: generated/harper.dict
-          key: harper-dict-${{ runner.os }}-${{ env.HARPER_REF }}
+          path: |
+            generated/harper.dict
+            generated/lib
+          key: harper-dict-lib-${{ runner.os }}-${{ env.HARPER_REF }}
 
       - name: Build harper-cli
         if: steps.cache-dict.outputs.cache-hit != 'true'

@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's Likewise: `like wise` for `likewise`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean the closed compound `likewise`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.all(
+    x.words("like", "wise"),
+    x.unless(x.seq(x.any(), x.ws(), x.any(), x.ws(), x.is("noun"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: h.match_case("likewise", m.text)}
+  })

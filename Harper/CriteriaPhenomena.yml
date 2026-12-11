@@ -1,0 +1,80 @@
+---
+# Hand-written from Harper's CriteriaPhenomena: `criteria` and `phenomena`
+# used as singular, or their singulars after a plural modifier.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "You used a plural noun as singular."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+
+  // A plural used as singular: `this criteria`.
+  e := x.seq(x.set("this", "that", "a", "one"), x.ws(), x.set("criteria", "phenomena"))
+
+  // number is what a modifier says of its noun: "p" plural, "s" singular,
+  // or "" when it says nothing.
+  number := func(toks, i) {
+    t := toks[i]
+    if h.is.cardinal_number(t) {
+      v := text.has_prefix(text.to_lower(t.t), "0x") ? float(text.parse_int(t.t[2:], 16, 64)) : float(t.t)
+      return v != 1.0 ? "p" : "s"
+    }
+    if t.k != "w" { return "" }
+    w := text.to_lower(t.t)
+    if h.pos(toks, i) == "NUM" { return w == "one" ? "s" : "p" }
+    if h.is.quantifier(t) {
+      if w == "each" || w == "every" { return "s" }
+      return text.contains("|both|few|fewer|many|multiple|several|", "|" + w + "|") ? "p" : ""
+    }
+    if h.is.demonstrative_determiner(t) {
+      if w == "these" || w == "those" { return "p" }
+      return w == "this" || w == "that" ? "s" : ""
+    }
+    return w == "a" || w == "an" ? "s" : ""
+  }
+
+  // plural_before looks back from the noun, over four words at most.
+  plural_before := func(toks, from, at) {
+    count := 0
+    for i := at - 1; i >= from; i-- {
+      t := toks[i]
+      if h.is.whitespace(t) { continue }
+      num := number(toks, i)
+      if num != "" { return num == "p" }
+      if t.k == "w" {
+        count++
+        if count > 4 { return false }
+      } else if !(t.k == "p" && text.contains("()[]{}-", t.t)) {
+        return false
+      }
+    }
+    return false
+  }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: text.to_lower(t.t) == "criteria" ? "criterion" : "phenomenon"}
+  })
+
+  // A singular after a plural modifier: `these criterion`.
+  for toks in h.paragraphs(scope, "(?i)criterion|phenomenon") {
+    from := 0
+    for i, t in toks {
+      if t.k == "w" {
+        w := text.to_lower(t.t)
+        if (w == "criterion" || w == "phenomenon") && plural_before(toks, from, i) {
+          matches = append(matches, {begin: t.b, end: t.e, fix: w == "criterion" ? "criteria" : "phenomena",
+            message: "Use the plural form after a plural modifier."})
+        }
+      }
+      if h.chunk_ends(t) { from = i + 1 }
+    }
+  }

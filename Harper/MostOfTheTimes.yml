@@ -1,16 +1,22 @@
 ---
-# Hand-written from Harper's MostOfTheTimes: the idiom takes singular `time`.
+# Hand-written from Harper's MostOfTheTimes: `most of the times` and `a lot
+# of the times`, which take singular `time`.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
-message: "Singular `time` is usually the correct form in this phrase."
+extends: script
+message: "Singular `time` is usually the correct form in this context."
 level: warning
-ignorecase: true
-matchcase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '(?<=\bmost\s+of\s+the\s)times\b': "time"
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.any_of(x.phrase("a lot"), x.word("most")), x.ws(), x.phrase("of the times"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("time", t.t)}
+  })

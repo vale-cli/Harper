@@ -1,0 +1,153 @@
+---
+# Hand-written from Harper's MassNouns: a mass noun made plural, or counted
+# with `a`, `many`, `several` and the like.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This is a mass noun."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  mass_only := func(w) { return is.mass_noun_only({k: "w", t: w}) }
+  ends_s := func(t) { return t.k == "w" && text.has_suffix(text.to_lower(t.t), "s") }
+
+  // Plurals of mass nouns.
+  plurals := x.any_of(
+    x.all(x.is("oov"), x.kind(ends_s)),
+    x.any_of(x.phrase("real estates"), x.phrase("source codes"), x.phrase("wear and tears")))
+
+  // Mass nouns after a determiner or quantifier that counts.
+  boundary_words := "|about|after|as|at|before|by|for|from|in|into|of|on|through|to|under|with|"
+  boundary := func(t) {
+    return is.preposition(t) || is.determiner(t) || is.conjunction(t) ||
+      (t.k == "w" && text.contains(boundary_words, "|" + text.to_lower(t.t) + "|"))
+  }
+  head := func(t) { return (is.noun(t) || is.oov(t)) && !boundary(t) }
+  ing := func(t) { return text.has_suffix(text.to_lower(t.t), "ing") }
+  modifiers_then_noun := func(toks, at, hi) {
+    for at + 1 < hi {
+      if !is.whitespace(toks[at]) { return false }
+      w := toks[at+1]
+      if boundary(w) { return false }
+      if head(w) { return true }
+      if is.adjective(w) || is.adverb(w) || is.verb_progressive_form(w) || is.verb_past_participle_form(w) {
+        at += 2
+        continue
+      }
+      return false
+    }
+    return false
+  }
+  slashed_then_noun := func(toks, at, hi) {
+    saw := false
+    for at + 1 < hi && toks[at].k == "p" && toks[at].t == "/" && ing(toks[at+1]) {
+      saw = true
+      at += 2
+    }
+    return saw && modifiers_then_noun(toks, at, hi)
+  }
+
+  singular_dq := "|a|an|another|each|every|one|"
+  plural_dq := "|both|many|multiple|several|"
+  synonym := func(noun, dq) {
+    sing := text.contains(singular_dq, "|" + dq + "|")
+    plur := text.contains(plural_dq, "|" + dq + "|")
+    if noun == "advice" { return sing ? "tip" : (plur ? "tips" : "") }
+    if noun == "clothing" { return sing ? "garment" : (plur ? "garments" : "") }
+    if noun == "luggage" { return sing ? "suitcase" : (plur ? "suitcases" : "") }
+    if noun == "punctuation" { return sing ? "punctuation mark" : (plur ? "punctuation marks" : "") }
+    if noun == "software" {
+      if dq == "a" { return "program" }
+      return sing ? "app" : (plur ? "apps" : "")
+    }
+    return ""
+  }
+  basic := func(noun, dq) {
+    no_piece := noun == "punctuation" || noun == "traffic"
+    if dq == "a" || dq == "an" { return noun }
+    if dq == "few" { return "little " + noun }
+    if dq == "fewer" { return "less " + noun }
+    if dq == "many" { return "much " + noun }
+    if no_piece { return "" }
+    if text.contains("|another|each|every|one|", "|" + dq + "|") { return dq + " piece of " + noun }
+    if text.contains("|both|multiple|several|", "|" + dq + "|") { return dq + " pieces of " + noun }
+    return ""
+  }
+
+  counted := x.seq(
+    x.any_of(x.indefinite_article(),
+      x.set("another", "both", "each", "every", "few", "fewer", "many", "multiple", "one", "several")),
+    x.ws(), x.is("mass_noun_only"))
+  counted = h.ready(counted)
+  plurals = h.ready(plurals)
+script: |
+  found := h.lint(scope, plurals, {anchor: "(?i)s\\b"}, func(m) {
+    singulars := []
+    one := m.e - m.s == 1
+    if !one {
+      singulars = [m.text[:len(m.text)-1]]
+    } else {
+      w := m.text
+      if text.has_suffix(w, "s") {
+        w = w[:len(w)-1]
+        if mass_only(w) { singulars = append(singulars, w) }
+        if text.has_suffix(w, "e") {
+          w = w[:len(w)-1]
+          if mass_only(w) { singulars = append(singulars, w) }
+          if text.has_suffix(w, "i") {
+            w = w[:len(w)-1] + "y"
+            if mass_only(w) { singulars = append(singulars, w) }
+          }
+        }
+      }
+    }
+    if len(singulars) == 0 { return undefined }
+    return {
+      begin: m.begin, end: m.end, fix: h.match_case(singulars[0], m.text),
+      message: "The " + (one ? "word" : "term") + " `" + text.join(singulars, "`, `") + "` is a mass noun and should not be pluralized."
+    }
+  })
+  counts := h.lint(scope, counted, {}, func(m) {
+    toks := m.toks
+    if m.e < m.hi && is.hyphen(toks[m.e]) { return undefined }
+    if m.e + 1 < m.hi && is.whitespace(toks[m.e]) {
+      w := toks[m.e+1]
+      if is.noun(w) || is.oov(w) || text.to_lower(w.t) == "and" { return undefined }
+    }
+    if ing(toks[m.s+2]) && (modifiers_then_noun(toks, m.e, m.hi) || slashed_then_noun(toks, m.e, m.hi)) {
+      return undefined
+    }
+    dq := text.to_lower(toks[m.s].t)
+    noun := text.to_lower(toks[m.s+2].t)
+    out := {begin: m.begin, end: m.end, message: "`" + noun + "` is a mass noun."}
+    syn := synonym(noun, dq)
+    value := syn != "" ? dq + " " + syn : basic(noun, dq)
+    if value != "" { out.fix = h.match_case(value, m.text) }
+    return out
+  })
+
+  // Both lists are in order: merge them, and of two findings that overlap
+  // the earlier stands.
+  matches := []
+  i := 0
+  j := 0
+  for i < len(found) || j < len(counts) {
+    f := undefined
+    if j >= len(counts) || (i < len(found) && found[i].begin <= counts[j].begin) {
+      f = found[i]
+      i++
+    } else {
+      f = counts[j]
+      j++
+    }
+    if len(matches) > 0 && f.begin < matches[len(matches)-1].end { continue }
+    matches = append(matches, f)
+  }

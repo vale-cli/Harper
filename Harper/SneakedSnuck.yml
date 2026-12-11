@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's SneakedSnuck: `sneaked` and `snuck`, each
+# held against the other.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `sneaked` instead of `snuck`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.set("snuck", "sneaked"))
+script: |
+  // Harper merges a linter for each preference, so both words are found.
+  matches := h.lint(scope, expr, {}, func(m) {
+    t := m.toks[m.s]
+    from := text.to_lower(t.t)
+    to := from == "snuck" ? "sneaked" : "snuck"
+    return {begin: t.b, end: t.e, fix: h.match_case(to, t.t),
+      message: "Use `" + to + "` instead of `" + from + "`."}
+  })

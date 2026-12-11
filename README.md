@@ -5,8 +5,8 @@ grammar checker.
 
 Harper keeps its rules in three places: a small DSL, a body of Rust linters, and
 a tagged dictionary. This repository reads all three, compiles what it can into
-Vale checks, and writes the rest by hand. `make measure` scores the result
-against Harper itself.
+Vale checks, and writes the rest by hand, as `script` rules over Harper's own
+tokens and tags. `make measure` scores the result against Harper itself.
 
 > [!NOTE]
 > **Built with Claude and the Vale MCP server.** The port was written with
@@ -45,20 +45,20 @@ Measured against Harper v2.7.0 over 652 KB of Harper's own test sentences:
 
 | | | |
 |---|--:|---|
-| 🎯 **Recall** | **95.9%** | of Harper's findings, this style also makes |
-| ✅ **Precision** | **99.8%** | of this style's findings, Harper agrees with |
-| ⚖️ **F1** | **97.8%** | the two together |
+| 🎯 **Recall** | **100%** | of Harper's 10,348 findings, this style also makes |
+| ✅ **Precision** | **100%** | of this style's findings, Harper agrees with |
 
 | | |
 |---|--:|
-| 🎛️ Harper linters implemented | **455 of 823 — 55%** |
-| 📦 Vale rules shipped | 547 |
-| ⚙️ Generated from Harper's source | 416 |
-| ✍️ Written by hand | 131 |
+| 🎛️ Harper linters implemented | **823 of 823** |
+| 📦 Vale rules shipped | 827 |
+| ⚙️ Generated from Harper's source | 551 |
+| ✍️ Written by hand | 276 |
+| 💤 Optional, off as in Harper | 9 |
 
-One linter can need several rules: a `sequence` matches a fixed number of
-tokens, so a linter accepting phrases of several lengths becomes a numbered
-family. Spell checking is not ported.
+Spell checking is included. One linter can need several rules: a `sequence`
+matches a fixed number of tokens, so a generated linter accepting phrases of
+several lengths becomes a numbered family.
 
 `make measure` prints the score, so you can check it.
 [DIFFERENCES.md](DIFFERENCES.md) is where the gap is accounted for, and
@@ -66,9 +66,9 @@ family. Spell checking is not ported.
 
 ## 🚀 Getting started
 
-Needs Vale v3.16.0 or newer: this style uses `matchcase`, its part-of-speech
-rules name a tagger with `model`, and v3.16.0 fixes the Hunspell affix
-continuation classes the dictionary depends on.
+Needs a Vale newer than v3.30.0: the `script` rules import the style's own
+modules, build their expressions in `setup` and match them with Vale's pattern
+finder, none of which v3.30.0 has.
 
 It ships as a Vale [package][packages]. Name it in `.vale.ini` or `_vale.ini`,
 then run `vale sync`:
@@ -89,8 +89,17 @@ a version, give its release URL instead:
 path like `dist/Harper.zip` reads a local archive.
 
 Install it as a package rather than by hand: the part-of-speech rules need the
-tagger dictionary the package carries in `styles/config/dictionaries/`, and
-copying the rule files alone leaves them quietly matching nothing.
+tagger dictionary the package carries in `styles/config/dictionaries/`, and the
+`script` rules need the modules in `styles/Harper/lib/`. Copying the rule files
+alone leaves the first quietly matching nothing and stops the second.
+
+### Optional rules
+
+Harper ships nine linters turned off: `AnalogAcousticBike`,
+`AnotherThinkComing`, `AvoidContractions`, `BoringWords`, `NoOxfordComma`,
+`PossessiveNoun`, `SpelledNumbers`, `ViciousCircleOrCycle` and `ViciousCycle`.
+They are ported in [`optional/`](optional) and left out of the package. Copy
+one into `styles/Harper/` to turn it on.
 
 [packages]: https://vale.sh/docs/keys/packages
 [library]: https://vale.sh/explorer
@@ -99,11 +108,12 @@ copying the rule files alone leaves them quietly matching nothing.
 
 | source | how | what it produces |
 |---|---|---|
-| `.weir` rule definitions | `cmd/weirgen` | phrase rules, and `sequence` where a rule needs a part of speech |
+| `.weir` rule definitions | `cmd/weirgen` | phrase rules, and a `script` where a rule names a part of speech or negates |
 | Rust linters | `cmd/rustgen` | the `SequenceExpr` chain compiled directly; the fix read from the linter's own tests |
-| `dictionary.dict` and its affixes | `cmd/dictgen` | the tagger dictionary, expanded by Harper's own tooling |
-| the dictionary again | `cmd/adjgen` | `MoreAdjective`, which Harper decides at run time from whatever it can inflect |
+| Harper's phrase tables | `cmd/mapgen` | closed compounds, initialisms, phrase sets and proper nouns |
+| `dictionary.dict`, its affixes, and the tagger model | `cmd/dictgen` | the tagger dictionary, and the word, lemma and tag modules the scripts read |
 | a linter's source, by hand | `Harper/*.yml` | the rules no generator can express |
+| Harper's lexer and tagger, by hand | `Harper/lib/harper.tengo` | the tokens and tags every `script` rule reads, and its expressions as patterns Vale matches |
 
 Everything except `Harper/` is generated and gitignored; `make generate`
 rebuilds it. The generators skip any name already in `Harper/`: a rule is
@@ -140,10 +150,11 @@ worse than no dictionary at all, since it overwrites what the model knew.
 
 | Path | What's in it |
 |---|---|
-| ✍️ `Harper/` | Rules written by hand — the only rules under version control |
+| ✍️ `Harper/` | Rules written by hand, and the module they share in `lib/` |
+| 💤 `optional/` | The nine rules Harper ships turned off |
 | ⚙️ `cmd/` | The generators, the packager, and the checkers |
 | 📖 `internal/weir` | A parser for Harper's `.weir` DSL |
-| 🔨 `generated/` | Compiled rules and the tagger dictionary *(ignored)* |
+| 🔨 `generated/` | Compiled rules, the tagger dictionary and its modules *(ignored)* |
 | 📦 `dist/` | The packaged style *(ignored)* |
 | 📏 `corpus.txt` | The measurement text *(ignored)* |
 | 📊 [`DIFFERENCES.md`](DIFFERENCES.md) | Where this style and Harper disagree, and why |

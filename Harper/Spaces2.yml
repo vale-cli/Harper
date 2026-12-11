@@ -1,0 +1,16 @@
+---
+# Hand-written from Harper's Spaces: a space before the mark that ends a sentence.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: existence
+message: 'Unnecessary space at the end of the sentence.'
+level: warning
+nonword: true
+action:
+  name: replace
+  params:
+    - ''
+tokens:
+  - '(?<=[A-Za-z''])[ \t]+(?=[!?]|\.(?!\.|(?:[a-z]{1,3}|[A-Z]{1,3})(?:\s|$)))'

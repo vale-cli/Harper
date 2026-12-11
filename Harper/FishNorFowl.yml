@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's FishNorFowl: `neither fish nor foul`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct spelling is `fowl`, meaning `bird`. `Foul` is an adjective meaning `dirty` or `offensive`."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.set("neither", "niether"), x.ws(), x.words("fish", "nor"), x.ws(), x.set("foul", "bird"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    out := {begin: t.b, end: t.e, fix: h.match_case("fowl", t.t)}
+    if text.to_lower(t.t[0:1]) != "f" { out.message = "The standard idiom is `neither fish nor fowl`." }
+    return out
+  })

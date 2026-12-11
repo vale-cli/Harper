@@ -1,0 +1,20 @@
+---
+# Hand-written from Harper's Hedging: `I would argue that`, `to a certain degree`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "You're hedging."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(x.phrase("I would argue that"), x.phrase(", so to speak"), x.phrase("to a certain degree"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)(?:argue|speak|certain)"}, func(m) {
+    return {begin: m.begin, end: m.end}
+  })

@@ -31,22 +31,54 @@ import (
 )
 
 // metadata is what Harper knows about one word, once its affixes are applied.
+// A field Harper leaves unset reads as false or "".
 type metadata struct {
 	Noun *struct {
-		IsProper bool `json:"is_proper"`
-		IsPlural bool `json:"is_plural"`
+		IsProper     bool `json:"is_proper"`
+		IsSingular   bool `json:"is_singular"`
+		IsPlural     bool `json:"is_plural"`
+		IsCountable  bool `json:"is_countable"`
+		IsMass       bool `json:"is_mass"`
+		IsPossessive bool `json:"is_possessive"`
 	} `json:"noun"`
-	Pronoun *struct{} `json:"pronoun"`
-	Verb    *struct {
-		VerbForm string `json:"verb_form"`
+	Pronoun *struct {
+		IsSubject    bool   `json:"is_subject"`
+		IsObject     bool   `json:"is_object"`
+		IsPersonal   bool   `json:"is_personal"`
+		IsReflexive  bool   `json:"is_reflexive"`
+		IsPlural     bool   `json:"is_plural"`
+		IsSingular   bool   `json:"is_singular"`
+		IsPossessive bool   `json:"is_possessive"`
+		Person       string `json:"person"`
+	} `json:"pronoun"`
+	Verb *struct {
+		IsLinking   bool   `json:"is_linking"`
+		IsAuxiliary bool   `json:"is_auxiliary"`
+		VerbForm    string `json:"verb_form"`
 	} `json:"verb"`
 	Adjective *struct {
 		Degree string `json:"degree"`
 	} `json:"adjective"`
-	Adverb      *struct{} `json:"adverb"`
+	Adverb *struct {
+		IsManner    bool `json:"is_manner"`
+		IsDegree    bool `json:"is_degree"`
+		IsFrequency bool `json:"is_frequency"`
+	} `json:"adverb"`
 	Conjunction *struct{} `json:"conjunction"`
-	Determiner  *struct{} `json:"determiner"`
+	Determiner  *struct {
+		IsPossessive    bool `json:"is_possessive"`
+		IsQuantifier    bool `json:"is_quantifier"`
+		IsDemonstrative bool `json:"is_demonstrative"`
+	} `json:"determiner"`
+	Affix       *struct{} `json:"affix"`
 	Preposition bool      `json:"preposition"`
+	Swear       bool      `json:"swear"`
+	Common      bool      `json:"common"`
+	Dialects    string    `json:"dialects"`
+	OrthInfo    string    `json:"orth_info"`
+	DerivedFrom *struct {
+		Hash uint64 `json:"hash"`
+	} `json:"derived_from"`
 }
 
 // tags turns Harper's metadata into every Penn tag the word can carry.
@@ -122,6 +154,8 @@ const batch = 400
 func main() {
 	cli := flag.String("cli", "harper-cli", "harper-cli binary")
 	out := flag.String("out", "harper.dict", "dictionary to write")
+	lib := flag.String("lib", "", "directory to write the script rules' modules to")
+	model := flag.String("model", "", "Harper's trained_tagger_model.json, for the tagger module")
 	flag.Parse()
 
 	words, err := listWords(*cli)
@@ -129,7 +163,7 @@ func main() {
 		fatal(err)
 	}
 
-	entries := map[string][]string{}
+	known := map[string]metadata{}
 	for i := 0; i < len(words); i += batch {
 		end := i + batch
 		if end > len(words) {
@@ -140,11 +174,17 @@ func main() {
 		if berr != nil {
 			fatal(berr)
 		}
-		for word, tags := range got {
-			entries[word] = tags
+		for word, m := range got {
+			known[word] = m
 		}
 	}
 
+	entries := map[string][]string{}
+	for word, m := range known {
+		if tags := m.tags(); len(tags) > 0 && isWord(word) {
+			entries[strings.ToLower(word)] = tags
+		}
+	}
 	if err = write(*out, entries); err != nil {
 		fatal(err)
 	}
@@ -155,8 +195,15 @@ func main() {
 			sure++
 		}
 	}
-
 	fmt.Printf("%s: %d words, %d of them unambiguous\n", *out, len(entries), sure)
+
+	if *lib == "" {
+		return
+	}
+	if err = writeModules(*lib, *model, known); err != nil {
+		fatal(err)
+	}
+	fmt.Printf("%s: modules for %d words\n", *lib, len(known))
 }
 
 // listWords asks Harper for every word it knows, affixes applied.
@@ -171,7 +218,7 @@ func listWords(cli string) ([]string, error) {
 		// The list is emitted quoted -- `"way"` -- so the quotes come off
 		// before the word is anything a tagger would look up.
 		w := strings.Trim(strings.TrimSpace(line), `"`)
-		if w != "" && isWord(w) {
+		if w != "" && !strings.HasPrefix(w, "-") {
 			words = append(words, w)
 		}
 	}
@@ -183,15 +230,15 @@ func listWords(cli string) ([]string, error) {
 //
 // The output is, for each word in turn, a header line naming it and then its
 // metadata as pretty-printed JSON.
-func describe(cli string, words []string) (map[string][]string, error) {
-	args := append([]string{"metadata"}, words...)
+func describe(cli string, words []string) (map[string]metadata, error) {
+	args := append([]string{"metadata", "--"}, words...)
 
 	out, err := exec.Command(cli, args...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("reading metadata: %w", err)
 	}
 
-	entries := map[string][]string{}
+	entries := map[string]metadata{}
 
 	sc := bufio.NewScanner(strings.NewReader(string(out)))
 	sc.Buffer(make([]byte, 0, 64<<10), 4<<20)
@@ -208,8 +255,8 @@ func describe(cli string, words []string) (map[string][]string, error) {
 
 		if open == 0 && !strings.HasPrefix(trimmed, "{") {
 			// A header line: `word: FLAGS emoji`.
-			if name, _, found := strings.Cut(line, ":"); found {
-				word = strings.TrimSpace(name)
+			if at := strings.LastIndex(line, ":"); at >= 0 {
+				word = strings.TrimSpace(line[:at])
 			}
 			continue
 		}
@@ -223,9 +270,7 @@ func describe(cli string, words []string) (map[string][]string, error) {
 
 		var m metadata
 		if uerr := json.Unmarshal([]byte(body.String()), &m); uerr == nil && word != "" {
-			if tags := m.tags(); len(tags) > 0 {
-				entries[strings.ToLower(word)] = tags
-			}
+			entries[word] = m
 		}
 
 		body.Reset()

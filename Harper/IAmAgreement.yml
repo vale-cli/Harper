@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's IAmAgreement: `I are` for `I am`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The first-person singular pronoun `I` requires the verb form `am`; `are` belongs to second-person or plural contexts."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  i_are := x.phrase("I are")
+  e := x.any_of(
+    x.seq(x.start(), i_are),
+    x.seq(x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "and" }), x.ws(), i_are))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)\\bare\\b"}, func(m) {
+    b := m.toks[m.e-3].b
+    return {begin: b, end: m.end, fix: h.match_case("I am", scope[b:m.end])}
+  })

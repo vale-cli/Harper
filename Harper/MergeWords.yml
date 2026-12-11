@@ -1,0 +1,32 @@
+---
+# Hand-written from Harper's MergeWords: two words the dictionary has as one.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "It seems these words would go better together."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  has := func(w) { return !is_undefined(h.entry(w)) }
+script: |
+  matches := []
+  toks := h.tokens(scope)
+  n := len(toks)
+  for i := 0; i + 2 < n; i++ {
+    a := toks[i]
+    b := toks[i+2]
+    if a.k != "w" || b.k != "w" || !h.ws(toks[i+1]) { continue }
+    if (len(a.t) == 1 && a.t != text.to_lower(a.t)) || (len(b.t) == 1 && b.t != text.to_lower(b.t)) { continue }
+    if a.t == "a" || b.t == "a" { continue }
+    if has(a.t) && has(b.t) { continue }
+    if has(a.t + b.t) {
+      matches = append(matches, {begin: a.b, end: b.e, fix: a.t + b.t})
+    } else if has(a.t + "'" + b.t) {
+      matches = append(matches, {begin: a.b, end: b.e, fix: a.t + "'" + b.t, message: "It seems you intended to make this a contraction."})
+    }
+  }

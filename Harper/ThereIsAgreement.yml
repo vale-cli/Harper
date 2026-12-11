@@ -1,36 +1,145 @@
 ---
-# Hand-written. Harper's ThereIsAgreement decides this from sentence
-# structure, which the generator cannot read off its examples.
-#
-# Four shapes, all "there" + a form of "be" disagreeing in number with the
-# noun that follows:
-#
-#   there is bugs      singular verb, plural noun
-#
-# The contracted and inverted forms are handled separately; see
-# ThereIsAgreementContracted.yml.
+# Hand-written from Harper's ThereIsAgreement: `there is` and its variants
+# against the number of the noun that follows.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-# Harper drops the match when a noun follows the plural one, reading the pair
-# as a compound -- "there are config errors" -- It also skips when `and` or `or` follows, which this does
-# not: negating the whole conjunction tag cost one of Harper's findings and
-# bought none back. The two findings this rule still gives up are the `WP|WDT`
-# slot, which is the price of `who`. Its tagger counts `who` among the nouns, so "there is people who
-# have a deprecated app installed" is a match it never makes.
-#
-# The trailing slot says the same thing. It also has to be satisfied at the end
-# of a sentence, and it is: the full stop is a token, and it is not a noun.
-#
-extends: sequence
+extends: script
 message: "There is disagreement in number between the verb and the noun."
 level: warning
-ignorecase: true
-tokens:
-  - pattern: 'there'
-  - pattern: 'is|was'
-    target: true
-  - tag: 'NNS'
-  - tag: 'NNP?S?|WP|WDT'
-    negate: true
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is_upper := func(c) { return c != text.to_lower(c) }
+  is_lower := func(c) { return c != text.to_upper(c) }
+  is_alpha := func(c) { return is_upper(c) || is_lower(c) }
+  is_vowel := func(c) { return c != "" && text.contains("aeiou", text.to_lower(c)) }
+  among := func(c, set) { return c != "" && text.contains(set, c) }
+
+  likely_acronym := func(cs) {
+    if len(cs) < 3 { return false }
+    if !is_alpha(cs[0]) || !is_alpha(cs[1]) || !is_alpha(cs[2]) { return false }
+    if text.contains(text.join(cs, ""), "VC") { return false }
+    return !is_vowel(cs[0]) && is_vowel(cs[1])
+  }
+
+  // sound is Harper's starts_with_vowel: "v", "c", or "e" for either.
+  sound := func(word) {
+    if word == "LED" || word == "SQL" || word == "URL" { return "e" }
+    cs := []
+    for r in word { cs = append(cs, string(r)) }
+    // The leading run of a partial initialism: `RFL` in `RFLink`, `m` in `mDNS`.
+    if len(cs) > 1 && is_alpha(cs[0]) && is_upper(cs[1]) {
+      up := is_upper(cs[0])
+      cut := len(cs)
+      for i, c in cs {
+        if !is_alpha(c) || is_upper(c) != up {
+          cut = i
+          break
+        }
+      }
+      cs = cs[:cut]
+    }
+    initialism := true
+    for c in cs {
+      if is_alpha(c) && !is_upper(c) { initialism = false }
+    }
+    if len(cs) == 1 || (initialism && !likely_acronym(cs)) {
+      return among(text.to_upper(cs[0]), "AEFHILMNORSX") ? "v" : "c"
+    }
+
+    w := text.to_lower(text.join(cs, ""))
+    p := func(s) { return text.has_prefix(w, s) }
+    cs = []
+    for r in w { cs = append(cs, string(r)) }
+    at := func(i) { return i < len(cs) ? cs[i] : "" }
+
+    if p("ubi") { return "e" }
+    if p("mp") && among(at(2), "0123456789") { return "v" }
+    if p("eule") { return "v" }
+    if p("uk") || p("ude") || p("euph") || (p("eu") && among(at(2), "glc")) || p("one") || w == "once" { return "c" }
+    if p("hour") || (p("unin") || p("unim")) || p("una") || p("unu") || p("urb") || p("int") { return "v" }
+    if p("herb") { return "v" }
+    if p("u") && among(at(1), "ns") && among(at(2), "iau") { return "c" }
+    if p("un") || p("urg") || p("utt") { return "v" }
+    if (p("u") && among(at(1), "trn")) || p("eur") || p("uw") || p("use") { return "c" }
+    if p("one") && among(at(3), "aeiu") && among(at(4), "ld") { return "v" }
+    if p("one") && among(at(3), "aeiu-s") { return "c" }
+    if w == "sos" || p("rz") || p("ng") || p("nv") || w == "xbox" || p("heir") || p("honor") || p("hones") { return "v" }
+    if (p("j") && among(at(1), "uo") && at(2) == "n") || (p("jur") && among(at(3), "aio")) { return "c" }
+    if p("x") && among(at(1), "-'.os") { return "v" }
+    return is_vowel(cs[0]) ? "v" : "c"
+  }
+
+  x := h.x
+  is := h.is
+  low := func(t) { return text.to_lower(t.t) }
+  among_words := func(t, list) { return text.contains(list, "|" + low(t) + "|") }
+  plural := x.is("plural_noun")
+  tens := x.set("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+  units := x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+  spelled := x.longest(
+    x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+      "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+      "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "zero"),
+    x.seq(tens, x.any_of(x.is("hyphen"), x.ws()), units))
+  singular := x.but_not(x.is("singular_noun"), x.any_of(
+    x.kind(func(t) { return is.adjective(t) || low(t) == "no" || low(t) == "not" }),
+    spelled))
+  e := x.any_of(
+    x.seq(x.word("there"), x.ws(), x.word("is"), x.ws(), plural),
+    x.seq(x.word("there"), x.ws(), x.word("was"), x.ws(), plural),
+    x.seq(x.word("is"), x.ws(), x.word("there"), x.ws(), plural),
+    x.seq(x.word("was"), x.ws(), x.word("there"), x.ws(), plural),
+    x.seq(x.word("there"), x.ws(), x.word("are"), x.ws(), singular),
+    x.seq(x.word("there"), x.ws(), x.word("were"), x.ws(), singular),
+    x.seq(x.word("are"), x.ws(), x.word("there"), x.ws(), singular),
+    x.seq(x.word("were"), x.ws(), x.word("there"), x.ws(), singular),
+    x.seq(x.word("there's"), x.ws(), plural))
+
+  other_be := func(be) {
+    p := text.to_lower(be[:2])
+    return p == "is" ? "are" : p == "ar" ? "is" : p == "wa" ? "were" : p == "we" ? "was" : be
+  }
+  // with_article is the noun, after `a` or `an` when the verb is plural.
+  with_article := func(be, noun) {
+    if !among_words(be, "|are|were|") { return " " + noun }
+    s := sound(noun)
+    return " " + (s == "v" ? "an" : s == "c" ? "a" : "qq") + " " + noun
+  }
+  // Harper has a placeholder for a noun that takes either article; it is
+  // cased as two letters.
+  cased := func(value, like) {
+    return text.re_replace("(?i) qq ", h.match_case(value, like), " 🅰️🅰️ ")
+  }
+  // followed_by asks a question of the word after the match.
+  followed_by := func(m, fn) {
+    return m.hi - m.e >= 2 && is.whitespace(m.toks[m.e]) && fn(m.toks[m.e+1])
+  }
+  compound := func(t, but) { return is.noun(t) && !is.verb_progressive_form(t) && !among_words(t, but) }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true}, func(m) {
+    toks := m.toks
+    first := toks[m.s]
+    if !text.has_prefix(low(first), "there") {
+      if followed_by(m, func(t) { return compound(t, "|in|or|") }) { return undefined }
+      noun := toks[m.s+4]
+      return {begin: m.begin, end: m.end,
+        fix: cased(other_be(first.t) + " there" + with_article(first, noun.t), m.text)}
+    }
+    if first.t[len(first.t)-1:] == "s" {
+      return {begin: m.begin, end: m.end, fix: h.match_case("there are " + toks[m.s+2].t, m.text),
+        message: "`There's` means `there is`, which requires a singular noun."}
+    }
+    if m.e - m.s < 5 { return undefined }
+    if m.e < m.hi && is.hyphen(toks[m.e]) { return undefined }
+    if followed_by(m, func(t) { return compound(t, "|but|in|like|") || among_words(t, "|and|or|") }) { return undefined }
+    be := toks[m.s+2]
+    b := be.b
+    return {begin: b, end: m.end,
+      fix: cased(other_be(be.t) + with_article(be, toks[m.s+4].t), scope[b:m.end])}
+  })

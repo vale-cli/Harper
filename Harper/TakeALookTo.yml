@@ -1,0 +1,29 @@
+---
+# Hand-written from Harper's TakeALookTo: `take a look to` for `take a look at`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This phrase uses `to` rather than `at`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.any_of(x.set("take", "took", "taken", "takes", "taking"), x.set("have", "had", "has", "having")),
+    x.ws(), x.word("a"), x.ws(), x.word("look"), x.ws(), x.word("to"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.e + 1 < m.hi && h.is.whitespace(m.toks[m.e]) {
+      nw := m.toks[m.e+1]
+      have := text.contains("|have|had|has|having|", "|" + text.to_lower(m.toks[m.s].t) + "|")
+      if h.is.verb_lemma(nw) || (text.to_lower(nw.t) == "it" && have) { return undefined }
+    }
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("at", t.t)}
+  })

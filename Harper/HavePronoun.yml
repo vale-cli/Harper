@@ -1,0 +1,23 @@
+---
+# Hand-written from Harper's HavePronoun: `Has we`, `Has I`, and the like.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `have` with first-person singular or plural pronouns."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.start(), x.word("has"), x.ws(), x.kind(func(t) {
+    return h.is.first_person_singular_pronoun(t) || h.is.plural_pronoun(t)
+  }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("have", t.t)}
+  })

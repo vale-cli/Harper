@@ -1,0 +1,53 @@
+---
+# Hand-written from Harper's RepeatedWords: a word written twice in a row
+# that is not a homograph.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean to repeat this word?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+
+  laughter := func(w) { return text.re_match("^(?i)h(?:ah)*a?$", w) && len(w) > 1 }
+script: |
+  matches := []
+  toks := h.tokens(scope)
+  n := len(toks)
+
+  from := 0
+  for from < n {
+    to := from
+    for to < n && !h.chunk_ends(toks[to]) { to++ }
+    if to < n { to++ }
+    prev := -1
+    for i := from; i < to; i++ {
+      if toks[i].k != "w" { continue }
+      ia := prev
+      prev = i
+      if ia < 0 { continue }
+      a := toks[ia]
+      b := toks[i]
+      if text.to_lower(a.t) != text.to_lower(b.t) { continue }
+      if laughter(a.t) && laughter(b.t) { continue }
+      // Harper looks for the hyphens by the words' places in the chunk,
+      // counted from the start of the document.
+      pi := ia - from - 1
+      ni := i - from + 1
+      if (pi >= 0 && h.is.hyphen(toks[pi])) || (ni < n && h.is.hyphen(toks[ni])) { continue }
+      if !(h.is.preposition(a) || h.is.conjunction(a) || !h.is.likely_homograph(a) ||
+        text.to_lower(a.t) == "this" || h.is.adverb(a) || h.is.determiner(a)) { continue }
+      gap := false
+      for j := ia + 1; j < i; j++ {
+        if !h.is.whitespace(toks[j]) { gap = true }
+      }
+      if gap { continue }
+      matches = append(matches, {begin: a.b, end: b.e, fix: a.t})
+    }
+    from = to
+  }

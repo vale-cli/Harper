@@ -1,0 +1,12 @@
+---
+# Hand-written from Harper's CapitalizePersonalPronouns: a lower-case `i`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: existence
+message: 'The first-person singular subject pronoun must be capitalized.'
+level: warning
+nonword: true
+tokens:
+  - '(?<![^\W\d]\d*|[''’.-])i(?:[''’](?:d(?:[''’]ve)?|ll|m|ve)|ve)?(?![\w''’-]|\.\w)'

@@ -1,0 +1,29 @@
+---
+# Hand-written from Harper's APart: `a part` and `apart`, one for the other.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean 'a part of' (a piece belonging to) or 'apart from' (except for)?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  found := {
+    "a part from": ["apart from", "If you mean 'except for', use 'apart from'. If you mean 'a piece belonging to', use 'a part of'. Keep it this way if referring to the origin of a piece."],
+    "apart of": ["a part of", "Did you mean 'a part of' (a piece belonging to) or 'apart from' (except for)?"],
+    "far a part": ["far apart", "If you mean 'separated by a distance', use 'far apart'. If referring to the distance of a piece, keep it this way."],
+    "fall a part": ["fall apart", "'Fall apart' meaning 'collapse into pieces' or 'stop functioning' is written as two words."]
+  }
+  e := x.any_of(x.phrase("a part from"), x.phrase("apart of"), x.phrase("fall a part"), x.phrase("far a part"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    r := found[text.to_lower(m.text)]
+    if is_undefined(r) { return undefined }
+    return {begin: m.begin, end: m.end, fix: r[0], message: r[1]}
+  })

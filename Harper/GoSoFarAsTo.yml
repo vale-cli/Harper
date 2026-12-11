@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's GoSoFarAsTo: `go so far to` where the idiom is
+# `go so far as to`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "If this is intended to express going beyond what's expected, the standard idiom is `go so far as to`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.set("go", "goes", "going", "gone", "went"),
+    x.phrase(" so far to "),
+    x.opt(x.seq(x.is("adverb"), x.ws())),
+    x.any_word())
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    n := m.e - m.s
+    if n != 9 && n != 11 { return undefined }
+    if !is.verb_lemma(m.toks[m.e-1]) { return undefined }
+    if n == 11 && !is.adverb(m.toks[m.e-3]) { return undefined }
+    b := m.toks[m.s].b
+    to := m.toks[m.s+6]
+    return {begin: b, end: to.e,
+      fix: h.match_case(scope[b:m.toks[m.s+4].e] + " as " + to.t, scope[b:to.e])}
+  })

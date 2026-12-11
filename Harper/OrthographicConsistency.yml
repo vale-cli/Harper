@@ -1,0 +1,53 @@
+---
+# Hand-written from Harper's OrthographicConsistency: a word cased unlike its dictionary spelling.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The canonical dictionary spelling is `%s`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+  toks := h.tokens(scope)
+  n := len(toks)
+  for i, t in toks {
+    if t.k != "w" { continue }
+    if (i > 0 && toks[i-1].t == "-") || (i + 1 < n && toks[i+1].t == "-") { continue }
+    e := h.entry(t.t)
+    if is_undefined(e) { continue }
+    w := text.replace(t.t, "’", "'", -1)
+    f := e.flags
+    lower := w == text.to_lower(w)
+    upper := w == text.to_upper(w)
+    if (f & h.O_ALLCAPS) != 0 && (f & (h.O_LOWER | h.O_UPPER_CAMEL)) == 0 && !upper {
+      matches = append(matches, {begin: t.b, end: t.e, fix: text.to_upper(t.t), message: "This word's canonical spelling is all-caps."})
+      continue
+    }
+    if e.spelling == w { continue }
+    lcamel := false
+    ucamel := false
+    if !lower && !upper {
+      first := w[0:1]
+      rest := w[1:]
+      has_upper := rest != text.to_lower(rest)
+      has_lower := rest != text.to_upper(rest)
+      lcamel = first == text.to_lower(first) && first != text.to_upper(first) && has_upper
+      ucamel = first != text.to_lower(first) && has_upper && has_lower
+    }
+    diff := 0
+    if ((f & h.O_LOWER_CAMEL) != 0) != lcamel { diff++ }
+    if ((f & h.O_UPPER_CAMEL) != 0) != ucamel { diff++ }
+    if diff == 1 {
+      matches = append(matches, {begin: t.b, end: t.e, fix: e.spelling, args: [e.spelling]})
+      continue
+    }
+    if (f & h.O_TITLE) != 0 && lower && upper != lower {
+      matches = append(matches, {begin: t.b, end: t.e, fix: e.spelling, message: "The canonical dictionary spelling is title case: `" + e.spelling + "`."})
+    }
+  }

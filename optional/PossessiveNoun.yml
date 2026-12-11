@@ -1,0 +1,38 @@
+---
+# Hand-written from Harper's PossessiveNoun: `the cats tail` for
+# `the cat's tail`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use an apostrophe and `s` to form a noun’s possessive."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  any := x.any()
+  e := x.all(
+    x.seq(
+      x.upos("DET", "PROPN"), x.ws(),
+      x.kind(func(t) { return is.plural_nominal(t) && !is.singular_nominal(t) }), x.ws(),
+      x.upos("NOUN", "PROPN"), x.opt(x.seq(any, any))),
+    x.seq(any, any, any, any, x.is("noun")),
+    x.seq(
+      x.unless(x.is("demonstrative_determiner")), any,
+      x.unless(x.set("flags", "checks", "catches", "you")), any,
+      x.unless(x.set("form", "go"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if h.pos(m.toks, m.e - 1) == "ADV" { return undefined }
+    t := m.toks[m.s+2]
+    singular := text.has_suffix(t.t, "s") ? t.t[:len(t.t)-1] : t.t
+    fix := singular + "'s"
+    if is_undefined(h.entry(fix)) { return undefined }
+    return {begin: t.b, end: t.e, fix: fix}
+  })

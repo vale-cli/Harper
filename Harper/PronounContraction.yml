@@ -1,0 +1,44 @@
+---
+# Hand-written from Harper's PronounContraction: `your` for `you're`, and the reverse.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the contraction or separate the words instead."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  cap := x.seq(
+    x.set("your", "were"), x.ws(), x.is("non_quantifier_determiner"), x.ws(),
+    x.any_of(x.is("adjective"), x.set("man", "boss")))
+  should := x.any_of(x.seq(x.start(), cap), x.seq(x.unless(x.set("what")), x.ws(), cap))
+  avoid := x.seq(
+    x.word("you're"), x.ws(),
+    x.kind(func(t) { return h.is.nominal(t) && !h.is.likely_homograph(t) }))
+  avoid = h.ready(avoid)
+  should = h.ready(should)
+script: |
+  // Harper reads only the first two tokens of the match.
+  matches := h.lint(scope, should, {}, func(m) {
+    found := undefined
+    for i := m.s; i < m.s + 2; i++ {
+      lw := text.to_lower(m.toks[i].t)
+      if lw == "your" || lw == "were" { found = m.toks[i] }
+    }
+    if is_undefined(found) { return undefined }
+    fix := text.to_lower(found.t) == "your" ? "you're" : "we're"
+    return {begin: found.b, end: found.e, fix: h.match_case(fix, found.t)}
+  })
+  more := h.lint(scope, avoid, {}, func(m) {
+    t := m.toks[m.s]
+    return {
+      begin: t.b, end: t.e, fix: h.match_case("your", t.t),
+      message: "It appears you intended to use the possessive version of this word"
+    }
+  })
+  if len(more) > 0 { matches = append(matches, more...) }

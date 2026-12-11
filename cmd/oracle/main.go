@@ -86,6 +86,12 @@ func index[T any](m map[finding]T) map[int][]finding {
 	return out
 }
 
+// harperCache is where -cache keeps Harper's output.
+var harperCache string
+
+// harperCached is whether Harper's output was read from the cache.
+var harperCached bool
+
 func main() {
 	harper := flag.String("harper", "harper-cli", "harper-cli binary")
 	vale := flag.String("vale", "vale", "vale binary")
@@ -98,6 +104,8 @@ func main() {
 	only := flag.String("rule", "", "list differences for this rule alone")
 	accept := flag.String("accepted", "accepted.tsv",
 		"findings this style keeps even though Harper does not make them")
+	flag.StringVar(&harperCache, "cache", "",
+		"file to keep Harper's output in; delete it when Harper or the corpus changes")
 	flag.Parse()
 
 	if flag.NArg() == 0 {
@@ -169,8 +177,13 @@ func main() {
 		}
 	}
 
-	fmt.Printf("harper %6.2fs   vale %6.2fs   (%s, one run each)\n\n",
-		hTook.Seconds(), vTook.Seconds(), byteCount(size))
+	harperTime := fmt.Sprintf("%6.2fs", hTook.Seconds())
+	if harperCached {
+		// Reading the cache is not Harper's time.
+		harperTime = "cached"
+	}
+	fmt.Printf("harper %s   vale %6.2fs   (%s, one run each)\n\n",
+		harperTime, vTook.Seconds(), byteCount(size))
 
 	accepted, err := loadAccepted(*accept)
 	if err != nil {
@@ -252,6 +265,28 @@ func assemble(root, style string) (string, func(), error) {
 		}
 	}
 
+	// The modules the script rules import, generated and hand-written.
+	lib := filepath.Join(dest, "lib")
+	if err = os.MkdirAll(lib, 0o755); err != nil {
+		cleanup()
+		return "", func() {}, err
+	}
+	for _, src := range []string{"generated", style} {
+		matches, _ := filepath.Glob(filepath.Join(abs, src, "lib", "*.tengo"))
+		for _, m := range matches {
+			data, rerr := os.ReadFile(m)
+			if rerr != nil {
+				cleanup()
+				return "", func() {}, rerr
+			}
+			if werr := os.WriteFile(
+				filepath.Join(lib, filepath.Base(m)), data, 0o600); werr != nil {
+				cleanup()
+				return "", func() {}, werr
+			}
+		}
+	}
+
 	// The tagger dictionary, where Vale looks for one.
 	dict := filepath.Join(abs, "generated", "harper.dict")
 	if data, rerr := os.ReadFile(dict); rerr == nil {
@@ -273,12 +308,23 @@ func assemble(root, style string) (string, func(), error) {
 func runHarper(bin string, files []string) (map[finding]harperLint, error) {
 	args := append([]string{"lint", "--format", "json"}, files...)
 
-	out, err := exec.Command(bin, args...).Output()
-	if err != nil {
-		// harper-cli exits non-zero when it finds lints, which is the normal
-		// case here; only an empty result means it truly failed.
-		if len(out) == 0 {
-			return nil, fmt.Errorf("running harper: %w%s", err, stderrOf(err))
+	// Harper's answer only changes with Harper or the corpus, and asking for
+	// it is most of a run. -cache keeps it between runs.
+	out, err := os.ReadFile(harperCache)
+	harperCached = harperCache != "" && err == nil
+	if !harperCached {
+		out, err = exec.Command(bin, args...).Output()
+		if err != nil {
+			// harper-cli exits non-zero when it finds lints, which is the
+			// normal case here; only an empty result means it truly failed.
+			if len(out) == 0 {
+				return nil, fmt.Errorf("running harper: %w%s", err, stderrOf(err))
+			}
+		}
+		if harperCache != "" {
+			if werr := os.WriteFile(harperCache, out, 0o600); werr != nil {
+				return nil, werr
+			}
 		}
 	}
 
@@ -334,6 +380,10 @@ func runVale(bin, styles, style string, files []string) (map[finding]valeAlert, 
 	found := map[finding]valeAlert{}
 	for _, alerts := range byFile {
 		for _, a := range alerts {
+			// Vale's own checks run beside any style; they are not the port.
+			if !strings.HasPrefix(a.Check, style+".") {
+				continue
+			}
 			lo, hi := 0, 0
 			if len(a.Span) > 1 {
 				lo, hi = a.Span[0], a.Span[1]

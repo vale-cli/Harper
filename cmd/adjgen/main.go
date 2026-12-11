@@ -35,7 +35,14 @@ func escapeYAML(s string) string {
 func main() {
 	dict := flag.String("dict", "harper.dict", "tagger dictionary to read")
 	out := flag.String("out", ".", "directory to write the rule to")
+	hand := flag.String("hand", "Harper",
+		"directory of hand-written rules, which are never generated over")
 	flag.Parse()
+
+	if _, serr := os.Stat(filepath.Join(*hand, "MoreAdjective.yml")); serr == nil {
+		fmt.Println("MoreAdjective: written by hand, nothing generated")
+		return
+	}
 
 	tags, err := load(*dict)
 	if err != nil {

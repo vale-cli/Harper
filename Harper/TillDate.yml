@@ -1,0 +1,35 @@
+---
+# Hand-written from Harper's TillDate: `till date`, which is `to date` outside
+# Indian English.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Outside Indian English, prefer `to date`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  good := func(t) {
+    w := text.to_lower(t.t)
+    return w == "good" || w == "valid"
+  }
+  e := x.seq(x.set("till", "til", "'til", "til'"), x.ws(), x.word("date"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.s - 2 >= m.lo {
+      prev := toks[m.s-1]
+      before := toks[m.s-2]
+      if is.whitespace(prev) && good(before) { return undefined }
+      if is.apostrophe(prev) && is.whitespace(before) && m.s - 3 >= m.lo && good(toks[m.s-3]) { return undefined }
+    }
+    t := toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("to", t.t)}
+  })

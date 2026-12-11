@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's BackInTheDay: `back in the days` where the
+# idiom is `back in the day`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the more idiomatic version of this phrase."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  phrase := x.phrase("back in the days")
+  e := x.longest(x.seq(phrase, x.ws(), x.set("before", "of", "when")), phrase)
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // A longer match ends in one of the exceptions.
+    if m.e - m.s > 8 { return undefined }
+    return {begin: m.begin, end: m.end, fix: h.match_case("back in the day", m.text)}
+  })

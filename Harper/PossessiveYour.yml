@@ -1,0 +1,29 @@
+---
+# Hand-written from Harper's PossessiveYour: `you` before a noun, where `your` is likelier.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The possessive version of this word is more common in this context."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.word("you"), x.ws(),
+    x.kind(func(t) {
+      if !is.nominal(t) || is.likely_homograph(t) { return false }
+      lw := text.to_lower(t.t)
+      return lw != "guys" && lw != "what's"
+    }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.s - m.lo >= 2 && is.whitespace(m.toks[m.s-1]) && is.verb(m.toks[m.s-2]) { return undefined }
+    you := m.toks[m.s]
+    return {begin: you.b, end: you.e, fix: h.match_case("your", you.t)}
+  })

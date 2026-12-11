@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's Bought: `bough` after a subject pronoun.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Prefer the past-tense form `bought` here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  subject := x.kind(func(t) {
+    if is.subject_pronoun(t) { return true }
+    if t.k != "w" || !is.apostrophized(t) { return false }
+    lw := text.to_lower(t.t)
+    at := text.index(lw, "'")
+    if at < 0 { return false }
+    return text.contains("|i|you|we|they|he|she|it|", "|" + lw[:at] + "|") &&
+      text.contains("|d|ve|", "|" + lw[at+1:] + "|")
+  })
+  adverb := x.opt(x.seq(x.is("adverb"), x.ws()))
+  e := x.seq(subject, x.ws(), adverb, x.opt(x.seq(x.is("auxiliary_verb"), x.ws())), adverb, x.word("bough"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("bought", t.t)}
+  })

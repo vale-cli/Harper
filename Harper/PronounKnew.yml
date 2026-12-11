@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's PronounKnew: `new` after a pronoun where `knew` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean “knew” (the past tense of “know”)?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  pronoun := x.tok(func(toks, i) {
+    t := toks[i]
+    if h.pos(toks, i) != "PRON" { return false }
+    if h.is.possessive_determiner(t) || !h.is.pronoun(t) { return false }
+    return !text.contains("|every|something|nothing|", "|" + text.to_lower(t.t) + "|")
+  })
+  e := x.longest(
+    x.seq(pronoun, x.ws(), x.word("new")),
+    x.seq(pronoun, x.ws(), x.set("always", "never", "also", "often"), x.ws(), x.word("new")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)\\bnew\\b"}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("knew", t.t)}
+  })

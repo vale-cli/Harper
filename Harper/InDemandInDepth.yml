@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's InDemandInDepth: `in demand` and `in depth` as
+# adjectives, without their hyphen.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "When used as adjectives, `in-demand` and `in-depth` should be hyphenated."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.kind(func(t) {
+      return (is.verb_lemma(t) || is.preposition(t) || is.quantifier(t) || is.degree_adverb(t)) && !is.mass_noun(t)
+    }),
+    x.ws(), x.word("in"), x.ws(), x.set("demand", "depth"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    gap := m.toks[m.s+3]
+    return {begin: gap.b, end: gap.e, fix: "-"}
+  })

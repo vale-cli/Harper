@@ -1,31 +1,36 @@
 ---
-# Hand-written from Harper's RollerSkated: the verb takes a hyphen.
-#
-# Harper wants the phrase preceded by a word that is not a determiner, by
-# punctuation, or by nothing at all. After a determiner, `roller` is the noun
-# and `skated` is what it did -- "the roller skated across the stage" is a
-# sentence about a roller. The generated rule had no such guard, and had learnt
-# `roller skated,laughed,` as a phrase besides.
-#
-# A negated token has nothing to reject at the start of a sentence, so that
-# case is RollerSkated2.
+# Hand-written from Harper's RollerSkated: `roller skated` as a verb, which
+# takes a hyphen.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: sequence
+extends: script
 message: "Hyphenate this verb as `roller-skated`."
 level: warning
-ignorecase: true
-model: harper
-action:
-  name: replace
-  params:
-    - "roller-skated"
-tokens:
-  - tag: 'DT|PDT|PRP\$'
-    negate: true
-  - pattern: 'roller'
-    target: true
-  - pattern: 'skated'
-    target: true
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  pair := x.words("roller", "skated")
+  // Each pattern and where `roller` is in it, in Harper's order.
+  rows := [
+    [x.seq(x.kind(func(t) { return t.k == "w" && !h.is.determiner(t) }), x.ws(), pair), 2],
+    [x.seq(x.is("punctuation"), x.ws(), pair), 2],
+    [x.seq(x.is("punctuation"), pair), 1],
+    [x.seq(x.start(), pair), 0]
+  ]
+  e := x.any_of(rows[0][0], rows[1][0], rows[2][0], rows[3][0])
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)roller"}, func(m) {
+    for r in rows {
+      if is_undefined(h.run(r[0], m.toks, m.s, m.e, m.s)) { continue }
+      if m.s + r[1] + 2 >= m.e { return undefined }
+      b := m.toks[m.s+r[1]].b
+      end := m.toks[m.s+r[1]+2].e
+      return {begin: b, end: end, fix: h.match_case("roller-skated", scope[b:end])}
+    }
+    return undefined
+  })

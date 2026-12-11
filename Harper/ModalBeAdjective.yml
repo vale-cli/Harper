@@ -1,0 +1,35 @@
+---
+# Hand-written from Harper's ModalBeAdjective: a modal verb and an adjective
+# with no `be` between them.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "You may be missing the word `be` between this modal verb and adjective."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  low := func(t) { return text.to_lower(t.t) }
+  e := x.seq(x.modal(), x.ws(), x.kind(func(t) {
+    return is.adjective(t) && !is.verb_lemma(t) && !is.adverb(t) && !is.preposition(t) &&
+      !is.determiner(t) && !is.pronoun(t) && !text.contains("|backup|likely|way|", "|" + low(t) + "|")
+  }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.e < m.hi && is.hyphen(toks[m.e]) { return undefined }
+    if m.e + 1 < m.hi && is.whitespace(toks[m.e]) {
+      next := toks[m.e+1]
+      if is.noun(next) && !text.contains("|at|by|if|", "|" + low(next) + "|") { return undefined }
+      if low(toks[m.e-1]) == "kind" && low(next) == "of" { return undefined }
+    }
+    modal := toks[m.s]
+    return {begin: modal.b, end: modal.e, fix: modal.t + " be"}
+  })

@@ -1,0 +1,21 @@
+---
+# Hand-written from Harper's ExpandWith: the abbreviation `w/`, where `with`
+# reads more clearly.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `with` instead of `w/`"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("w"), x.punct("/"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)\\bw/"}, func(m) {
+    return {begin: m.begin, end: m.end, fix: h.match_case("with", m.text)}
+  })

@@ -1,0 +1,21 @@
+---
+# Hand-written from Harper's ThatWhich: `that that`, which `that which` often says better.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "“that that” sometimes means “that which”, which is clearer."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  // The first `that` is lower case or capitalized, nothing else.
+  e := x.all(x.any_of(x.exact("that"), x.exact("That")), x.words("that", "that"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: m.toks[m.s].t + " which"}
+  })

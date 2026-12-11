@@ -1,0 +1,47 @@
+---
+# Hand-written from Harper's HowTo: `how install` where `how to install`
+# was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Insert `to` after `how` (e.g., `how to clone`)."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  any := x.any()
+  finite := x.kind(func(t) {
+    return is.auxiliary_verb(t) || is.verb_third_person_singular_present_form(t) || is.verb_simple_past_form(t)
+  })
+  be_or_aux := x.any_of(x.inflection_of_be(), x.is("auxiliary_verb"))
+  noun_led_clause := x.seq(
+    x.kind(func(t) { return is.nominal(t) || is.proper_noun(t) }),
+    x.any_of(
+      x.seq(x.ws(), finite),
+      x.seq(x.ws(),
+        x.kind(func(t) { return is.noun(t) || is.proper_noun(t) || is.verb_progressive_form(t) }),
+        x.ws(), be_or_aux),
+      x.seq(x.ws(), x.word("to"), x.ws(), x.nominal_phrase(), x.ws(), finite)))
+  e := x.all(
+    x.seq(any, any, x.word("how"), x.ws(), x.is("verb_lemma")),
+    x.seq(
+      x.unless(x.upos("PART")), any, any, any,
+      x.unless(x.any_of(
+        x.inflection_of_be(),
+        x.kind(func(t) {
+          if is.auxiliary_verb(t) || is.adjective(t) || is.conjunction(t) || is.proper_noun(t) { return true }
+          return t.k == "w" && text.contains("|did|come|does|", "|" + text.to_lower(t.t) + "|")
+        }),
+        noun_led_clause))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: t.t + " to"}
+  })

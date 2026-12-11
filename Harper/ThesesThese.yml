@@ -1,0 +1,21 @@
+---
+# Hand-written from Harper's ThesesThese: `theses` where `these` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `these`?"
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("theses"), x.ws(), x.upos("NOUN", "PROPN"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("these", t.t)}
+  })

@@ -1,29 +1,34 @@
 ---
-# Hand-written from Harper's AllIntentsAndPurposes: the idiom is `for all
-# intents and purposes` (or `to all ...`).
-#
-# The generated rule required `for` or `to` in front, so it only ever caught a
-# misspelled idiom after a correct preposition. Harper's chain takes *any*
-# preposition and then decides, which means it also reports a correctly spelled
-# idiom after the wrong one -- "of all intents and purposes", "at all intents and
-# purposes". Those were 11 missed findings.
-#
-# So there are two ways to be wrong, and they are independent:
-#
-#   1. the idiom is right but the preposition is not `for`/`to`
-#   2. the idiom itself is wrong, whatever the preposition
+# Hand-written from Harper's AllIntentsAndPurposes: wrong forms of `for all
+# intents and purposes`, after any preposition.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: existence
-message: "The idiom is `for all intents and purposes`."
+extends: script
+message: "The correct form is 'for all intents and purposes'."
 level: warning
-ignorecase: true
-nonword: true
-tokens:
-  # Right idiom, wrong preposition. `for` and `to` are the two correct ones,
-  # so neither belongs here -- leaving `to` in flagged the correct idiom.
-  - '\b(?:at|on|of|by|with|from|since|during|through|about|into|is|it)\s+all\s+intents\s+and\s+purposes\b'
-  # Wrong idiom, any preposition.
-  - '\b(?:for|to|at|on|of|by|with|from|to|since|during|through|about|into|is|it)\s+all\s+(?:intended|intense|intensive|intrinsic|extents)\s+(?:and\s+)?purposes\b'
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.is("preposition"), x.ws(), x.word("all"), x.ws(),
+    x.any_of(
+      x.seq(x.set("intents", "extents", "intense"), x.ws(), x.word("and")),
+      x.set("intended", "intense", "intensive", "intrinsic")),
+    x.ws(), x.word("purposes"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)purposes"}, func(m) {
+    whole := text.to_lower(m.text)
+    if whole == "for all intents and purposes" || whole == "to all intents and purposes" { return undefined }
+    prep := text.to_lower(m.toks[m.s].t)
+    return {
+      begin: m.begin, end: m.end,
+      fix: h.match_case((prep == "to" ? "to" : "for") + " all intents and purposes", m.text),
+      message: "The correct form is '" + prep + " all intents and purposes'."
+    }
+  })

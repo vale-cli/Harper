@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's JealousOf: `jealous from` for `jealous of`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `of` after `jealous`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.word("jealous"), x.ws(), x.word("from"), x.ws(),
+    x.opt(x.seq(x.is("determiner"), x.ws())),
+    x.kind(func(t) {
+      return (is.nominal(t) || !is.verb(t)) && (is.oov(t) || is.nominal(t)) && !is.preposition(t)
+    }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    from := m.toks[m.s+2]
+    return {begin: from.b, end: from.e, fix: h.match_case("of", from.t)}
+  })

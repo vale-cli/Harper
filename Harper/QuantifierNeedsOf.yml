@@ -1,0 +1,23 @@
+---
+# Hand-written from Harper's QuantifierNeedsOf: `a couple` or `a lot` before a plural, without `of`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Add `of` in this quantity phrase."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.indefinite_article(), x.ws(), x.set("couple", "lot"), x.ws(),
+    x.is("plural_nominal"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: t.t + " of"}
+  })

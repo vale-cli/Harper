@@ -1,26 +1,45 @@
 ---
-# Hand-written from Harper's RedundantAdditiveAdverbs: `also`, `too` and `as
-# well` all add the same thing, so two of them add it twice.
-#
-# The generated rule keyed on punctuation and missed "It is free too also."
+# Hand-written from Harper's RedundantAdditiveAdverbs: `too also`,
+# `as well too` and the like, where one adverb would do.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-#
-# Only the `also`/`too` pair is ported, and only when no adjective, adverb or
-# preposition follows. Both exclusions are what separates the doubled additive
-# from ordinary English: "the version update is also too slow" is `too` as a
-# degree, and "in the readme also as well as a link" is `as well as` doing its
-# job as a conjunction.
-extends: sequence
-message: "Two additive adverbs together say the same thing twice."
-level: warning
-ignorecase: true
-model: harper
-tokens:
-  - pattern: 'also|too'
-    target: true
-  - pattern: 'also|too'
-  - tag: 'JJ[RS]?|RB[RS]?|IN'
-    negate: true
+extends: script
+message: "Use just one of these adverbs."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  additive := x.any_of(x.set("also", "too"), x.phrase("as well"))
+  e := x.seq(additive, x.one_or_more(x.seq(x.ws(), additive)), x.opt(x.seq(x.ws(), x.word("as"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    phrase := text.to_lower(m.text)
+    if phrase == "also too" { return undefined }
+    end := m.e
+    if text.has_suffix(phrase, " as well as") && m.e - m.s >= 6 { end -= 6 }
+    if end <= m.s { return undefined }
+    adverbs := []
+    for i := m.s; i < end; i++ {
+      t := m.toks[i]
+      if t.k != "w" { continue }
+      term := t.t == "as" || t.t == "well" ? "as well" : t.t
+      seen := false
+      for a in adverbs {
+        if a == term { seen = true }
+      }
+      if !seen { adverbs = append(adverbs, term) }
+    }
+    if len(adverbs) < 2 { return undefined }
+    b := m.toks[m.s].b
+    last := m.toks[end-1].e
+    return {
+      begin: b, end: last, fix: h.match_case(adverbs[0], scope[b:last]),
+      message: "Use just one of `" + text.join(adverbs, "` or `") + "`."
+    }
+  })

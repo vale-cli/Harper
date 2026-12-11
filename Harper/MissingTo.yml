@@ -1,0 +1,118 @@
+---
+# Hand-written from Harper's MissingTo: `need talk`, `ready start`, where an
+# infinitive has lost its `to`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Insert `to` to complete the infinitive (e.g., `need to talk`)."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  strict := x.set("eager", "fail", "failed", "failing", "fails", "incline", "inclined",
+    "inclines", "inclining", "manage", "managed", "manages", "managing", "ready")
+  permissive := x.set("aim", "aimed", "aiming", "aims", "agree", "agreed", "agreeing",
+    "agrees", "arrange", "arranged", "arranges", "arranging", "aspire", "aspired",
+    "aspires", "aspiring", "attempt", "attempted", "attempting", "attempts", "decide",
+    "decided", "decides", "deciding", "endeavor", "endeavored", "endeavoring",
+    "endeavors", "endeavour", "endeavoured", "endeavouring", "endeavours", "eager",
+    "expect", "expected", "expecting", "expects", "forget", "forgot", "forgotten",
+    "forgetting", "forgets", "hope", "hoped", "hopes", "hoping", "intend", "intended",
+    "intending", "intends", "learn", "learned", "learning", "learns", "learnt", "long",
+    "longed", "longing", "longs", "mean", "means", "meant", "need", "needed", "needing",
+    "needs", "neglect", "neglected", "neglecting", "neglects", "prepare", "prepared",
+    "prepares", "preparing", "refuse", "refused", "refuses", "refusing", "resolve",
+    "resolved", "resolves", "resolving", "struggle", "struggled", "struggles",
+    "struggling", "try", "tried", "trying", "tries", "want", "wanted", "wanting", "wants")
+  e := x.any_of(
+    x.seq(strict, x.ws(), x.upos("VERB")),
+    x.seq(permissive, x.ws(), x.is("verb_lemma")))
+
+  has := func(list, w) { return text.contains(list, "|" + w + "|") }
+
+  // The word that ends at `at`, less any space: {word, start}, or undefined.
+  word_before := func(at) {
+    from := at > 200 ? at - 200 : 0
+    m := text.re_find("([\\p{L}']*)[\\s\\p{Z}]*$", scope[from:at], 1)
+    if is_undefined(m) || m[0][1].text == "" { return undefined }
+    return {word: text.to_lower(m[0][1].text), start: from + m[0][1].begin}
+  }
+  // The last character before `at` that is not space, or "".
+  char_before := func(at) {
+    from := at > 200 ? at - 200 : 0
+    m := text.re_find("([^\\s\\p{Z}])[\\s\\p{Z}]*$", scope[from:at], 1)
+    return is_undefined(m) ? "" : m[0][1].text
+  }
+  char_after := func(at) {
+    to := at + 200 < len(scope) ? at + 200 : len(scope)
+    m := text.re_find("^[\\s\\p{Z}]*([^\\s\\p{Z}])", scope[at:to], 1)
+    return is_undefined(m) ? "" : m[0][1].text
+  }
+  determiners := "|a|an|the|this|that|these|those|"
+  determiner_within_three := func(at) {
+    for k := 0; k < 3; k++ {
+      p := word_before(at)
+      if is_undefined(p) { break }
+      if has(determiners, p.word) { return true }
+      at = p.start
+    }
+    return false
+  }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    c := toks[m.s]
+    ct := text.to_lower(c.t)
+    if is.verb(c) && is.adjective(c) &&
+      m.s - m.lo >= 2 && is.whitespace(toks[m.s-1]) && is.nominal(toks[m.s-2]) &&
+      m.hi - m.e >= 2 && is.whitespace(toks[m.e]) &&
+      (is.auxiliary_verb(toks[m.e+1]) || is.adverb(toks[m.e+1])) {
+      return undefined
+    }
+    adjective := has("|eager|inclined|ready|", ct)
+    cpos := h.pos(toks, m.s)
+    if cpos == "ADJ" && !adjective { return undefined }
+    if cpos != "VERB" && !adjective { return undefined }
+
+    p := word_before(c.b)
+    prev := is_undefined(p) ? "" : p.word
+    if has(determiners + "very|so|too|quite|rather|", prev) { return undefined }
+    d_or_en := text.has_suffix(ct, "d") || text.has_suffix(ct, "en")
+    if prev == "of" && d_or_en { return undefined }
+    if text.has_suffix(prev, "ly") && d_or_en { return undefined }
+    if text.has_prefix(ct, "hope") && prev == "of" { return undefined }
+    if ct == "needs" && prev == "must" { return undefined }
+    before := char_before(c.b)
+    if ct == "prepare" && has("||.|!|?|", before) { return undefined }
+
+    next := toks[m.s+2]
+    nt := text.to_lower(next.t)
+    if text.has_prefix(ct, "try") && nt == "and" { return undefined }
+    if text.has_suffix(nt, "ing") { return undefined }
+    npos := h.pos(toks, m.s+2)
+    is_verb := npos == "VERB"
+    is_noun := has("|NOUN|PROPN|ADJ|", npos)
+    // Harper asks its chunker whether the word is in a noun phrase; the
+    // tag stands in for that here.
+    np_member := has("|NOUN|PROPN|PRON|DET|NUM|", npos)
+    if np_member && !is_verb && (prev == "to" || determiner_within_three(c.b)) { return undefined }
+    if !is_verb && has("|ADV|ADJ|ADP|SCONJ|CCONJ|", npos) { return undefined }
+    noun_only := is_noun && !is_verb
+    if has("|learn|learned|learning|learns|learnt|mean|means|meant|want|wanted|wanting|wants|", ct) && noun_only {
+      return undefined
+    }
+    if has("|hope|hoped|hopes|hoping|", ct) && (noun_only || npos == "AUX") { return undefined }
+    if has("|need|needed|needing|needs|", ct) && (noun_only || nt == "help" || char_after(next.e) == "-") {
+      return undefined
+    }
+    if npos == "PROPN" && before != "" && text.contains("\"'”’!?,", before) { return undefined }
+    return {begin: c.b, end: c.e, fix: c.t + " to"}
+  })

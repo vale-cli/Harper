@@ -1,0 +1,31 @@
+---
+# Hand-written from Harper's InOnTheCards: `on the cards` where American English has `in`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `in the cards` instead of `on the cards` in American English."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.any_of(
+      x.inflection_of_be(),
+      x.set("isn't", "it's", "wasn't", "weren't", "not", "isnt", "its", "wasnt", "werent")),
+    x.ws(), x.word("on"), x.phrase(" the cards"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    c := t.t[0:1]
+    if c != "o" && c != "O" { return undefined }
+    fix := (c == "o" ? "i" : "I") + t.t[1:]
+    return {
+      begin: t.b, end: t.e, fix: fix,
+      message: "Use `" + fix + " the cards` instead of `" + t.t + " the cards` in American English."
+    }
+  })

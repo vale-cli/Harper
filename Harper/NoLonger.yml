@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's NoLonger: `not longer` for `no longer`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct expression is `no longer`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  any := x.any()
+  e := x.but_not(
+    x.seq(x.words("not", "longer"), x.opt(x.seq(x.ws(), x.kind(func(t) {
+      return is.verb_lemma(t) || is.verb_third_person_singular_present_form(t) ||
+        is.verb_past_participle_form(t) || is.verb_progressive_form(t) || is.adjective(t)
+    })))),
+    x.seq(any, any, any, any, x.word("than")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("no", t.t)}
+  })

@@ -1,0 +1,41 @@
+---
+# Hand-written from Harper's AvoidContractions: `isn't`, `we're` and the like,
+# to be written out.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Consider expanding this contraction."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  expansions := {
+    "aren't": "are not", "can't": "cannot", "could've": "could have", "couldn't": "could not",
+    "couldn't've": "could not have", "didn't": "did not", "doesn't": "does not", "don't": "do not",
+    "hadn't": "had not", "hasn't": "has not", "haven't": "have not", "he'll": "he will",
+    "how're": "how are", "i'll": "i will", "i'm": "i am", "i've": "i have", "isn't": "is not",
+    "it'll": "it will", "mayn't": "may not", "might've": "might have", "mightn't": "might not",
+    "must've": "must have", "mustn't": "must not", "needn't": "need not", "oughtn't": "ought not",
+    "shan't": "shall not", "she'll": "she will", "should've": "should have",
+    "shouldn't": "should not", "that'll": "that will", "they'll": "they will",
+    "they're": "they are", "they've": "they have", "wasn't": "was not", "we'll": "we will",
+    "we're": "we are", "we've": "we have", "weren't": "were not", "what'll": "what will",
+    "who'll": "who will", "who're": "who are", "who've": "who have", "won't": "will not",
+    "would've": "would have", "wouldn't": "would not", "you'll": "you will", "you're": "you are",
+    "you've": "you have"
+  }
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "['’](?i:t|ve|ll|re|m)") {
+    for t in toks {
+      if t.k != "w" { continue }
+      to := expansions[text.replace(text.to_lower(t.t), "’", "'", -1)]
+      if is_undefined(to) { continue }
+      matches = append(matches, {begin: t.b, end: t.e, fix: h.match_case(to, t.t)})
+    }
+  }

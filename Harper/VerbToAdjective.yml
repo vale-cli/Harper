@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's VerbToAdjective: `a fully accounting of`,
+# where an adjective is more likely than an adverb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This phrase more likely needs an adjective than an adverb."
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.set("the", "a", "an"), x.ws(),
+    x.is("degree_adverb"), x.ws(),
+    x.kind(func(t) { return is.noun(t) && is.verb_progressive_form(t) }), x.ws(),
+    x.set("of"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {
+      begin: m.begin, end: m.end,
+      message: "`" + m.toks[m.s+2].t + "` is an adverb. Before the noun `" + m.toks[m.s+4].t +
+        "`, this phrase more likely needs an adjective."
+    }
+  })

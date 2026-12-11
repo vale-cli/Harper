@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's AsToInterrogative: `curious to how` for `curious as to how`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This construction requires `as to` instead of just `to`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  any := x.any()
+  e := x.but_not(
+    x.seq(x.set("curious", "unsure"), x.ws(), x.word("to"), x.ws(),
+      x.set("how", "what", "what's", "which", "when", "when's", "where", "whether", "who",
+        "who's", "whose", "whom", "why")),
+    x.seq(any, any, any, any, any, x.ws(), x.set("degree", "extent", "extend")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.e - m.s < 5 { return undefined }
+    to := m.toks[m.s+2]
+    return {begin: to.b, end: to.e, fix: h.match_case("as to", to.t)}
+  })

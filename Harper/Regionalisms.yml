@@ -1,0 +1,49 @@
+---
+# Hand-written from Harper's Regionalisms: words American English does not use,
+# such as `aubergine` and `petrol`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This term isn't used in American English."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+
+  // Harper's terms in its order, each with what American English says
+  // instead; `-` marks a term Harper leaves alone.
+  table := "aubergine=eggplant;aubergines=eggplants;Bharat=-;brinjal=eggplant;brinjals=eggplants;" +
+    "Britisher=-;Britishers=-;blood nose=nosebleed;bum bag=fanny pack;burglarize=-;" +
+    "burgle=burglarize;campervan=;catsup=-;cellphone=-;checkbook=-;cheque=check;" +
+    "chequebook=checkbook;cilantro=-;coolbox=cooler;coriander=cilantro;crisps=chips;crore=;" +
+    "crores=;diaper=-;doona=;duvet=;eggplant=-;eggplants=-;esky=cooler;fanny pack=-;faucet=-;" +
+    "flashlight=-;footpath=sidewalk;gas station=-;gasoline=-;godown=warehouse;ketchup=-;lakh=;" +
+    "lakhs=;light globe=light bulb;lorry=truck;mobile phone=cellphone;motorhome=rv;" +
+    "nappy=diaper;nought=zero;pacifier=-;petrol=gas,gasoline;petrol station=gas station;" +
+    "photocopier=;photocopy=xerox;pickup truck=-;pram=stroller;prepone=;rv=-;sidewalk=-;" +
+    "soccer=-;spanner=wrench;station wagon=-;stroller=-;sweater=-;tyre=tire;" +
+    "updation=update,updates;updations=;ute=pickup truck;xerox=-;wrench=-;" +
+    "windscreen=windshield;windshield=-"
+  terms := []
+  instead := {}
+  for row in text.split(table, ";") {
+    parts := text.split(row, "=")
+    terms = append(terms, x.phrase(parts[0]))
+    if parts[1] != "-" { instead[parts[0]] = parts[1] == "" ? [] : text.split(parts[1], ",") }
+  }
+  expr := h.ready(x.any_of(terms...))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    term := text.to_lower(m.text)
+    others := instead[term]
+    if is_undefined(others) { return undefined }
+    out := {begin: m.begin, end: m.end, message: "`" + term + "` isn't used in American English."}
+    if len(others) == 1 { out.message += " Use `" + others[0] + "` instead." }
+    if len(others) > 0 { out.fix = h.match_case(others[0], m.text) }
+    return out
+  })

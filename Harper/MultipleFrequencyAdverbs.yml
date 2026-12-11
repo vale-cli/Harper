@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's MultipleFrequencyAdverbs: two adverbs of
+# frequency side by side, such as `usually always`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "These adverbs of frequency are either redundant or contradictory"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  freq := x.kind(func(t) { return h.is.frequency_adverb(t) && text.to_lower(t.t) != "only" })
+  e := x.seq(freq, x.opt(x.is("comma")), x.ws(), freq)
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true}, func(m) {
+    a := m.toks[m.s].t
+    b := m.toks[m.e-1].t
+    // Harper lowers only the first before comparing.
+    if text.to_lower(a) == b { return undefined }
+    return {
+      begin: m.begin, end: m.end,
+      message: "The adverbs of frequency ‘" + a + "’ and ‘" + b + "’ are either redundant or contradictory"
+    }
+  })

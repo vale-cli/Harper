@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's HandfulOfMore: `a handful of more` for `a handful more`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Using `of` in this construction is not standard."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("handful"), x.ws(), x.word("of"), x.ws(), x.word("more"), x.ws(),
+    x.kind(func(t) { return h.is.noun(t) && !h.is.adjective(t) }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // The finding is `of` and the space before it.
+    return {begin: m.toks[m.s+1].b, end: m.toks[m.s+2].e}
+  })

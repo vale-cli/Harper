@@ -1,0 +1,63 @@
+---
+# Hand-written from Harper's SplitWords: two words run together.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`%s` has a missing space between words."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  anchor := func(e, w) {
+    return (e.flags & (h.PREP | h.DET | h.CONJ | h.PRONOUN | h.ADVERB)) != 0 || len(w) <= 2
+  }
+script: |
+  matches := []
+  toks := h.tokens(scope)
+  n := len(toks)
+  start := true
+  for i, t in toks {
+    at_start := start
+    if !h.ws(t) { start = h.chunk_ends(t) }
+    if t.k != "w" || !is_undefined(h.entry(t.t)) { continue }
+    w := t.t
+    if len(w) > 1 && text.re_match("^(?i:(?:ha)+h?)$", w) { continue }
+    size := len(w)
+    mid := size / 2
+    order := [mid]
+    for off := 1; off < size; off++ {
+      if mid >= off { order = append(order, mid - off) }
+      if mid + off < size { order = append(order, mid + off) }
+    }
+    fixes := []
+    anchored := false
+    for at in order {
+      if at == 0 || at >= size { continue }
+      head := w[:at]
+      tail := w[at:]
+      he := h.entry(head)
+      if is_undefined(he) || he.spelling != head || (he.flags & h.COMMON) == 0 { continue }
+      te := h.entry(tail)
+      if is_undefined(te) || (te.flags & h.COMMON) == 0 { continue }
+      if anchor(he, head) || anchor(te, tail) { anchored = true }
+      fixes = append(fixes, [head, tail])
+    }
+    if len(fixes) == 0 { continue }
+    if !anchored {
+      nounish := at_start
+      if !nounish && i > 1 && h.ws(toks[i-1]) {
+        nounish = (h.flags(toks[i-2]) & (h.DET | h.PRONOUN | h.ADJ | h.DETPOSS)) != 0
+      }
+      if nounish && (h.near(w) || h.near(text.to_lower(w))) { continue }
+    }
+    m := {begin: t.b, end: t.e, fix: fixes[0][0] + " " + fixes[0][1]}
+    if len(fixes) == 1 {
+      sure := len(fixes[0][0]) == 1 || len(fixes[0][1]) == 1 ? "possibly" : "probably"
+      m.message = "`" + w + "` should " + sure + " be written as `" + m.fix + "`."
+    }
+    matches = append(matches, m)
+  }

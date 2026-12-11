@@ -1,0 +1,52 @@
+---
+# Hand-written from Harper's InflectedVerbAfterTo: `to` followed by a verb
+# that is not in its base form.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The base form of the verb is needed here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is := h.is
+  verb_only := func(stem) {
+    e := h.entry(stem)
+    return !is_undefined(e) && (e.flags & h.VERB) != 0 && (e.flags & h.NOUN) == 0
+  }
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)\\bto[ \\t\\n]+[\\p{Latin}0-9'’]+s\\b|\\bto[ \\t\\n]+[\\p{Latin}0-9'’]+ed\\b") {
+    n := len(toks)
+    for i := 0; i + 2 < n; i++ {
+      prep := toks[i]
+      word := toks[i+2]
+      if prep.k != "w" || text.to_lower(prep.t) != "to" || !is.preposition(prep) { continue }
+      if !is.whitespace(toks[i+1]) || word.k != "w" { continue }
+      w := word.t
+      // Harper counts characters, not bytes.
+      if len(text.re_replace("[^\\x00-\\x7f]", w, "x")) < 4 { continue }
+      stems := []
+      if text.has_suffix(w, "ed") {
+        if verb_only(w[:len(w)-2]) {
+          // After a noun, `to` is more likely a preposition.
+          expects := true
+          if i >= 2 && is.whitespace(toks[i-1]) && toks[i-2].k == "w" {
+            prev := toks[i-2]
+            expects = is.adjective(prev) || is.verb(prev)
+          }
+          if expects { stems = append(stems, w[:len(w)-2]) }
+        }
+        if verb_only(w[:len(w)-1]) { stems = append(stems, w[:len(w)-1]) }
+      }
+      if text.has_suffix(w, "es") && verb_only(w[:len(w)-2]) { stems = append(stems, w[:len(w)-2]) }
+      if text.has_suffix(w, "s") && verb_only(w[:len(w)-1]) { stems = append(stems, w[:len(w)-1]) }
+      for stem in stems {
+        matches = append(matches, {begin: prep.b, end: word.e, fix: prep.t + " " + stem})
+      }
+    }
+  }

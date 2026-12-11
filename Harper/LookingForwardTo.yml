@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's LookingForwardTo: `looking forward to` followed
+# by a verb that is not a gerund.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The verb must be in the gerund form (verb + -ing) after 'looking forward to'."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  keep_e := "|see|flee|agree|knee|guarantee|hoe|toe|dye|eye|singe|tinge|"
+  e := x.seq(x.phrase("looking forward to"), x.ws(), x.is("verb"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    verb := t.t
+    if text.has_suffix(verb, "ing") { return undefined }
+    gerund := verb + "ing"
+    if text.has_suffix(text.to_lower(verb), "e") && !text.contains(keep_e, "|" + verb + "|") {
+      gerund = text.trim_right(verb, "e") + "ing"
+    }
+    return {
+      begin: t.b, end: t.e, fix: h.match_case(gerund, verb),
+      message: "The verb `" + verb + "` must be in the gerund form (verb + -ing) after 'looking forward to'."
+    }
+  })

@@ -1,26 +1,45 @@
 ---
-# Hand-written from Harper's PluralWrongWordOfPhrase: these phrases take their
-# plural on the first noun.
-#
-# The generated rule keyed on punctuation. Harper drives this from a table of
-# eight phrases, which is short enough to write out.
+# Hand-written from Harper's PluralWrongWordOfPhrase: `line of codes` for `lines of code`.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
+extends: script
 message: "This phrase is pluralized on the main noun, not on the last noun."
 level: warning
-ignorecase: true
-matchcase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '\b(?:body|bodies)\s+in\s+whites\b': "bodies in white"
-  '\b(?:flash|flashes)\s+in[\s-]the\s+pans\b': "flashes in the pan"
-  '\blines?\s+of\s+codes\b': "lines of code"
-  '\bparts?\s+of\s+speeches\b': "parts of speech"
-  '\bpoints?\s+of\s+views\b': "points of view"
-  '\bproofs?\s+of\s+concepts\b': "proofs of concept"
-  '\brules?\s+of\s+thumbs\b': "rules of thumb"
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  // Main noun and its plural, the words between, last noun and its plural.
+  patterns := [
+    ["body", "bodies", "in", "white", "whites"],
+    ["flash", "flashes", "in the", "pan", "pans"],
+    ["flash", "flashes", "in-the", "pan", "pans"],
+    ["line", "lines", "of", "code", "codes"],
+    ["part", "parts", "of", "speech", "speeches"],
+    ["point", "points", "of", "view", "views"],
+    ["proof", "proofs", "of", "concept", "concepts"],
+    ["rule", "rules", "of", "thumb", "thumbs"]
+  ]
+  mistakes := []
+  for p in patterns {
+    mistakes = append(mistakes, x.seq(
+      x.any_of(x.word(p[0]), x.word(p[1])), x.ws_h(), x.phrase(p[2]), x.ws_h(), x.word(p[4])))
+  }
+  expr := h.ready(x.any_of(mistakes...))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    main := text.to_lower(m.toks[m.s].t)
+    last := text.to_lower(m.toks[m.e-1].t)
+    for p in patterns {
+      if !text.has_prefix(main, p[0]) || !text.has_prefix(last, p[3]) { continue }
+      hyphen := h.is.hyphen(m.toks[m.s+1])
+      sep := hyphen ? "-" : " "
+      mid := hyphen ? text.replace(p[2], " ", "-", -1) : text.replace(p[2], "-", " ", -1)
+      return {begin: m.begin, end: m.end, fix: h.match_case(p[1] + sep + mid + sep + p[3], m.text)}
+    }
+    return undefined
+  })

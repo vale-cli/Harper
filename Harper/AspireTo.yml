@@ -1,24 +1,34 @@
 ---
-# Generated from Harper's AspireTo linter. Do not edit by hand.
+# Hand-written from Harper's AspireTo: `aspire for`, for `aspire to`.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-# `ignorecase` is off deliberately. Harper does not match a capitalised
-# `Aspire`, and the corpus is full of .NET Aspire -- ".NET Aspire for AWS"
-# and the like were 4 false positives, every one a product name. Verified
-# against harper-cli: it reports `aspire for` and leaves `Aspire for` alone.
-extends: sequence
+extends: script
 message: "Use `aspire to` instead of `aspire for`."
 level: warning
-ignorecase: false
-model: harper
-matchcase: true
-action:
-  name: replace
-  params:
-    - "to"
-tokens:
-  - pattern: 'aspiring|aspired|aspires|aspire'
-  - pattern: 'for'
-    target: true
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.set("aspire", "aspired", "aspires", "aspiring"), x.ws(), x.word("for"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true}, func(m) {
+    toks := m.toks
+    before := m.s - m.lo
+    at_start := before == 0 || (before == 1 && is.whitespace(toks[m.lo]))
+    // The product, not the verb.
+    if toks[m.s].t == "Aspire" && !at_start { return undefined }
+    if before >= 2 && is.whitespace(toks[m.s-1]) {
+      w := toks[m.s-2]
+      if is.preposition(w) || w.k == "x" || w.t == "NET" ||
+        text.contains("|use|used|uses|using|dotnet|", "|" + text.to_lower(w.t) + "|") { return undefined }
+    }
+    if m.hi - m.e >= 2 && is.whitespace(toks[m.e]) && toks[m.e+1].t == "AWS" { return undefined }
+    prep := toks[m.s+2]
+    return {begin: prep.b, end: prep.e, fix: h.match_case("to", prep.t)}
+  })

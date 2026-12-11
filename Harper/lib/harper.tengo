@@ -1,0 +1,1367 @@
+// What the script rules share: Harper's tokens and its dictionary.
+//
+// Harper is Copyright (c) Automattic, Inc. and contributors,
+// licensed under the Apache License 2.0.
+// https://github.com/Automattic/harper
+
+text := import("text")
+vale := import("vale")
+words := import("Harper/lib/words")
+tagger := import("Harper/lib/tags")
+lemmas := import("Harper/lib/lemmas")
+
+// One token, in the order Harper's lexer tries them. A URL or a hostname
+// is only a candidate here: `lex` decides how much of it Harper takes.
+head := "\\[(?:[A-Za-z0-9](?:-[A-Za-z0-9])?)+\\]" +
+	"|[ \\t]+|\\n+" +
+	"|[A-Za-z0-9]'?s\\b" +
+	"|0x[0-9A-Fa-f]+\\b|[12][0-9][0-9]0s\\b" +
+	"|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
+tail := "|[\\p{Latin}0-9][\\p{Latin}0-9'’]*" +
+	"|(?s:.)"
+xchars := "(?:[A-Za-z0-9$_.+!*'(),;/?:@&=#-]|%[0-9A-Fa-f][0-9A-Fa-f])"
+lexer := head +
+	"|[A-Za-z][A-Za-z0-9.+-]*://" + xchars + "*" +
+	"|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+" +
+	"|[A-Za-z0-9][A-Za-z0-9-]*\\.[A-Za-z0-9.-]*[A-Za-z0-9-]" +
+	tail
+plain := head + tail
+
+host_tlds := ["com", "net", "org", "edu", "gov", "mil", "txt", "io", "co", "us", "uk", "de", "ca", "au", "jp"]
+
+// url_end is where Harper's URL ends, given where its `://` does. Harper
+// looks for credentials as far as the next `@`, wherever that is, and takes
+// the scheme alone when what lies between is not one.
+url_end := func(rest) {
+	start := 0
+	at := text.index(rest, "@")
+	if at >= 0 {
+		if at > 128 || !text.re_match("^(?:[A-Za-z0-9$_.+!*'(),;?&=-]|%[0-9A-Fa-f][0-9A-Fa-f])*$", rest[:at]) { return 0 }
+		start = at + 1
+	}
+	host := text.re_find("^[A-Za-z0-9][A-Za-z0-9.-]*", rest[start:], 1)
+	if is_undefined(host) { return 0 }
+	cursor := start + host[0][0].end
+	if cursor < len(rest) && rest[cursor:cursor+1] == ":" {
+		// Harper counts the port from the start of the host.
+		digits := text.re_find("^[0-9]*", rest[start:], 1)
+		cursor = start + digits[0][0].end
+	}
+	for cursor < len(rest) && rest[cursor:cursor+1] == "/" {
+		cursor++
+		path := text.re_find("^" + xchars + "+", rest[cursor:], 1)
+		if is_undefined(path) { break }
+		cursor += path[0][0].end
+	}
+	return cursor
+}
+
+punct := "´&’'@\\!^:,、，°″–—…=/>#-<‘%|+?.;′*~_[]{}()`\"“”$€£¥¢₽₺฿₩₭₹"
+
+tlds := "|ai|app|blog|co|com|dev|edu|gov|info|io|me|mil|net|org|shop|tech|uk|us|xyz|jp|de|fr|br|it|ru|es|pl|ca|au|cn|in|nl|eu|ch|id|at|kr|cz|mx|be|tv|se|tr|tw|al|ua|ir|vn|cl|sk|ly|cc|to|no|fi|pt|dk|ar|hu|tk|gr|il|news|ro|my|biz|ie|za|nz|sg|ee|th|pe|bg|hk|rs|lt|link|ph|club|si|site|mobi|by|cat|wiki|la|ga|xxx|cf|hr|ng|jobs|online|kz|ug|gq|ae|is|lv|pro|fm|tips|ms|sa|int|"
+
+// kind names a raw token: w word, n number, s space, l newline, p
+// punctuation, x anything Harper will not lint.
+kind := func(t) {
+	c := t[0:1]
+	n := len(t)
+	if c == " " || c == "\t" { return "s" }
+	if c == "\n" { return "l" }
+	if (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") {
+		if (text.contains(t, ".") || text.contains(t, "@") || text.contains(t, "://")) { return "x" }
+		return "w"
+	}
+	if c >= "0" && c <= "9" {
+		if t[n-1:] == "s" { return n > 2 ? "D" : "w" }
+		if text.contains(t, "@") || text.contains(t, "://") { return "x" }
+		return "n"
+	}
+	if c == "[" && n > 1 { return "x" }
+	if text.contains(punct, t) { return "p" }
+	if n > 1 && c >= "\xc3" && c <= "\xcb" { return "w" }
+	return "x"
+}
+
+is_ws := func(t) { return is_undefined(t) || t.k == "s" || t.k == "l" || t.k == "b" }
+
+same_case := func(s) {
+	return (s == text.to_lower(s) || s == text.to_upper(s)) && !text.contains_any(s, "0123456789'’")
+}
+
+c0 := func(t) { return t[0:1] }
+
+// lex splits s, which begins `off` bytes into the scope, into raw tokens.
+lex := undefined
+lex = func(scope, s, off, re, raw) {
+	for m in text.re_find(re, s, -1) {
+		t := m[0].text
+		b := off + m[0].begin
+		e := off + m[0].end
+		k := kind(t)
+		if k == "x" && text.contains(t, "://") {
+			cut := text.index(t, "://") + 3
+			end := b + cut + url_end(scope[b+cut:])
+			if end > e { end = e }
+			raw = append(raw, {k: "x", t: scope[b:end], b: b, e: end})
+			if end < e { raw = lex(scope, scope[end:e], end, lexer, raw) }
+			continue
+		}
+		if k == "x" && !text.contains(t, "@") && text.contains(t, ".") {
+			ok := e >= len(scope) || scope[e:e+1] != "."
+			if ok {
+				ok = false
+				for tld in host_tlds {
+					if text.has_suffix(t, tld) { ok = true }
+				}
+			}
+			if !ok {
+				raw = lex(scope, t, b, plain, raw)
+				continue
+			}
+		}
+		if k == "w" {
+			// An apostrophe ends no word.
+			cut := len(text.trim_right(t, "'’"))
+			if cut < len(t) {
+				raw = append(raw, {k: "w", t: t[:cut], b: b, e: b + cut})
+				for q in text.re_find("['’]", t[cut:], -1) {
+					raw = append(raw, {k: "p", t: q[0].text, b: b + cut + q[0].begin, e: b + cut + q[0].end})
+				}
+				continue
+			}
+		}
+		if k == "l" && len(t) > 1 { k = "b" }
+		if k == "D" || (k == "x" && c0(t) != "[") {
+			// A decade, a hostname or an address: not for linting, but word-like.
+			raw = append(raw, {k: "x", t: t, b: b, e: e, like: true})
+			continue
+		}
+		raw = append(raw, {k: k, t: t, b: b, e: e})
+	}
+	return raw
+}
+
+// tokens returns the scope as Harper reads it: each token is {k, t, b, e}
+// with its kind, its text and where it begins and ends. The kinds are those
+// of `kind`, and b for a paragraph break.
+lexed := func(scope, from, to) {
+	raw := lex(scope, scope[from:to], from, lexer, [])
+
+	// Initialisms: a one-letter word and its period, and any that follow.
+	out := []
+	n := len(raw)
+	i := 0
+	for i < n {
+		t := raw[i]
+		if t.k == "w" && len(t.t) == 1 && i + 2 < n && raw[i+1].t == "." {
+			j := i
+			for j + 2 < n && raw[j].k == "w" && len(raw[j].t) == 1 && raw[j+1].t == "." { j += 2 }
+			// With fewer than three tokens left in the document, Harper
+			// drops the periods and leaves the first letter as it was.
+			if n - j > 2 || to < len(scope) {
+				out = append(out, {k: "w", t: scope[t.b:raw[j-1].e], b: t.b, e: raw[j-1].e})
+			} else {
+				out = append(out, t)
+			}
+			i = j
+			continue
+		}
+		out = append(out, t)
+		i++
+	}
+
+	raw = out
+	out = []
+	n = len(raw)
+	i = 0
+	for i < n {
+		t := raw[i]
+		nx := i + 1 < n ? raw[i+1] : undefined
+		if t.k == "n" && !is_undefined(nx) && nx.k == "w" && text.contains("|st|nd|rd|th|", "|" + text.to_lower(nx.t) + "|") {
+			// An ordinal's suffix is part of the number.
+			out = append(out, {k: "n", t: t.t + nx.t, b: t.b, e: nx.e})
+			i += 2
+		} else if t.t == "." {
+			j := i
+			for j < n && raw[j].t == "." { j++ }
+			lf := len(out) > 0 ? out[len(out)-1] : undefined
+			if j - i >= 2 {
+				out = append(out, {k: "p", t: scope[t.b:raw[j-1].e], b: t.b, e: raw[j-1].e, ellipsis: true})
+				i = j
+			} else if !is_undefined(nx) && nx.k == "w" && is_ws(lf) && is_ws(i + 2 < n ? raw[i+2] : undefined) &&
+				(text.contains(tlds, "|" + text.to_lower(nx.t) + "|") || (len(nx.t) <= 3 && same_case(nx.t))) {
+				// A domain or a file extension.
+				j = i
+				for j + 1 < n && raw[j].t == "." && raw[j+1].k == "w" && len(raw[j+1].t) <= 3 && same_case(raw[j+1].t) { j += 2 }
+				if j == i { j = i + 2 }
+				out = append(out, {k: "x", t: scope[t.b:raw[j-1].e], b: t.b, e: raw[j-1].e})
+				i = j
+			} else if !is_undefined(lf) && lf.k == "w" && text.contains("|esp|etc|vs|", "|" + text.to_lower(lf.t) + "|") {
+				out[len(out)-1] = {k: "w", t: lf.t + ".", b: lf.b, e: t.e}
+				i++
+			} else if len(out) > 2 && lf.k == "w" && text.to_lower(lf.t) == "al" && out[len(out)-2].k == "s" && text.to_lower(out[len(out)-3].t) == "et" {
+				first := out[len(out)-3]
+				out = out[:len(out)-3]
+				out = append(out, {k: "w", t: scope[first.b:t.e], b: first.b, e: t.e})
+				i++
+			} else {
+				out = append(out, t)
+				i++
+			}
+		} else {
+			out = append(out, t)
+			i++
+		}
+	}
+	return out
+}
+
+tokenize := undefined
+tokens := func(scope) { return tokenize(scope, 0, len(scope)) }
+
+// ends reports whether a token ends a sentence.
+ends := func(t) {
+	return t.k == "b" || (t.k == "p" && (t.t == "." || t.t == "!" || t.t == "?"))
+}
+
+// bucket finds the words filed with lw in a nested table.
+bucket := func(table, lw) {
+	n := len(lw)
+	if n == 0 { return undefined }
+	c1 := lw[0:1]
+	c2 := n > 1 ? lw[1:2] : ""
+	if c1 > "~" || c2 > "~" {
+		c1 = "~"
+		c2 = ""
+	}
+	b := table[c1]
+	if !is_undefined(b) { b = b[c2] }
+	if !is_undefined(b) { b = b[string(n)] }
+	return b
+}
+
+// entry is what the dictionary holds for a word in any case: {flags,
+// spelling}, or undefined.
+entry := func(w) {
+	lw := text.to_lower(text.replace(w, "’", "'", -1))
+	b := bucket(words, lw)
+	if is_undefined(b) { return undefined }
+	at := text.index(b, "|" + lw + "=")
+	if at < 0 { return undefined }
+	rest := b[at + len(lw) + 2:]
+	rest = rest[:text.index(rest, "|")]
+	parts := text.split(rest, "=")
+	return {flags: text.parse_int(parts[0], 16, 64), spelling: len(parts) > 1 ? parts[1] : lw}
+}
+
+// exact reports whether the dictionary spells a word this way.
+exact := func(w) {
+	e := entry(w)
+	return !is_undefined(e) && e.spelling == text.replace(w, "’", "'", -1)
+}
+
+// base_tag is the tag Harper's tagger starts a word with, or "".
+base_tag := func(lw) {
+	b := bucket(tagger.base, lw)
+	if is_undefined(b) { return "" }
+	at := text.index(b, "|" + lw + "=")
+	if at < 0 { return "" }
+	rest := b[at + len(lw) + 2:]
+	return rest[:text.index(rest, "|")]
+}
+
+// fulfills reports whether a patch's criteria hold at word i. Harper
+// compares a word only as far as the shorter of the two runs.
+fulfills := undefined
+fulfills = func(c, lw, tg, i) {
+	k := c[0]
+	n := len(lw)
+	if k == "C" { return fulfills(c[1], lw, tg, i) && fulfills(c[2], lw, tg, i) }
+	if k == "W" {
+		j := i + c[1]
+		return j >= 0 && j < n && (text.has_prefix(lw[j], c[2]) || text.has_prefix(c[2], lw[j]))
+	}
+	if k == "T" {
+		j := i + c[1]
+		return j >= 0 && j < n && tg[j] == c[2]
+	}
+	if k == "A" {
+		far := i + c[1]
+		if far < 0 { return false }
+		lo := far < i ? far : i
+		hi := far < i ? i : far
+		for j := lo; j < hi && j < n; j++ {
+			if tg[j] == c[2] { return true }
+		}
+		return false
+	}
+	if k == "S" { return i > 0 && i + 1 < n && tg[i-1] == c[1] && tg[i+1] == c[2] }
+	return false
+}
+
+// infer is the one tag a word's dictionary entry allows, or "".
+infer := func(f) {
+	out := ""
+	count := 0
+	if (f & (1 << 1)) != 0 { out = "PROPN"; count++ }
+	if (f & (1 << 7)) != 0 { out = "PRON"; count++ }
+	if (f & (1 << 0)) != 0 { out = "NOUN"; count++ }
+	if (f & (1 << 8)) != 0 { out = (f & (1 << 10)) != 0 ? "AUX" : "VERB"; count++ }
+	if (f & (1 << 17)) != 0 { out = "ADJ"; count++ }
+	if (f & (1 << 21)) != 0 { out = "ADV"; count++ }
+	if (f & (1 << 22)) != 0 { out = "CCONJ"; count++ }
+	if (f & (1 << 23)) != 0 { out = "DET"; count++ }
+	if (f & (1 << 24)) != 0 { out = "ADP"; count++ }
+	return count == 1 ? out : ""
+}
+
+// tag_sentence gives toks[from:to] their part of speech, as `pos`: Harper's
+// tagger read over the sentence, kept only for words its dictionary has.
+tag_sentence := func(toks, from, to) {
+	at := []
+	lw := []
+	tg := []
+	have := {}
+	for i := from; i < to; i++ {
+		t := toks[i]
+		if t.k == "s" || t.k == "l" { continue }
+		w := text.to_lower(t.t)
+		g := base_tag(w)
+		at = append(at, i)
+		lw = append(lw, w)
+		tg = append(tg, g)
+		have[g] = true
+	}
+	n := len(at)
+	for p in tagger.patches {
+		if is_undefined(have[p[0]]) { continue }
+		for i := 0; i < n; i++ {
+			if tg[i] == p[0] && fulfills(p[2], lw, tg, i) {
+				tg[i] = p[1]
+				have[p[1]] = true
+			}
+		}
+	}
+	for i := 0; i < n; i++ {
+		t := toks[at[i]]
+		t.pos = ""
+		if t.k != "w" { continue }
+		e := entry(t.t)
+		if is_undefined(e) { continue }
+		t.pos = tg[i] != "" ? tg[i] : infer(e.flags)
+	}
+}
+
+// pos is the part of speech Harper gives toks[i], or "". The sentence
+// around it is tagged the first time one of its words is asked about.
+pos := func(toks, i) {
+	if i < 0 || i >= len(toks) { return "" }
+	t := toks[i]
+	if t.k != "w" { return "" }
+	if is_undefined(t.pos) {
+		from := i
+		for from > 0 && !ends(toks[from-1]) { from-- }
+		to := i
+		for to < len(toks) && !ends(toks[to]) { to++ }
+		if to < len(toks) { to++ }
+		tag_sentence(toks, from, to)
+	}
+	return t.pos
+}
+
+letters := "abcdefghijklmnopqrstuvwxyz'"
+
+// near reports whether the dictionary spells some word one edit from w.
+near := func(w) {
+	n := len(w)
+	for i := 0; i <= n; i++ {
+		if i < n && exact(w[:i] + w[i+1:]) { return true }
+		if i + 1 < n && exact(w[:i] + w[i+1:i+2] + w[i:i+1] + w[i+2:]) { return true }
+		for j := 0; j < len(letters); j++ {
+			c := letters[j:j+1]
+			if exact(w[:i] + c + w[i:]) { return true }
+			if i < n && c != w[i:i+1] && exact(w[:i] + c + w[i+1:]) { return true }
+		}
+	}
+	return false
+}
+
+
+// ws reports whether a token is whitespace.
+ws := func(t) { return t.k == "s" || t.k == "l" || t.k == "b" }
+
+// chunk_ends reports whether a token ends a chunk: a sentence's end, or a
+// comma, semicolon, colon or quote.
+chunk_ends := func(t) {
+	return ends(t) || (t.k == "p" && text.contains(",;:\"“”，、", t.t))
+}
+
+// flags is a token's dictionary flags, or 0.
+flags := func(t) {
+	if is_undefined(t) || t.k != "w" { return 0 }
+	e := entry(t.t)
+	return is_undefined(e) ? 0 : e.flags
+}
+
+// lemma is the word Harper derives w from, or "".
+lemma := func(w) {
+	lw := text.to_lower(w)
+	b := bucket(lemmas, lw)
+	if is_undefined(b) { return "" }
+	at := text.index(b, "|" + lw + "=")
+	if at < 0 { return "" }
+	rest := b[at + len(lw) + 2:]
+	return rest[:text.index(rest, "|")]
+}
+
+// fl is a token's dictionary flags, read once; `known` says the dictionary
+// has the word.
+fl := func(t) {
+	if is_undefined(t.f) {
+		t.f = 0
+		t.known = false
+		if t.k == "w" {
+			e := entry(t.t)
+			if !is_undefined(e) {
+				t.f = e.flags
+				t.known = true
+			}
+		}
+	}
+	return t.f
+}
+
+// analyzed is a stretch's tokens with their flags and parts of speech set.
+analyzed := func(scope, from, to) {
+	toks := lexed(scope, from, to)
+	for i, t in toks {
+		fl(t)
+		if t.k == "w" {
+			pos(toks, i)
+			// What it derives from, when that is another word.
+			lm := lemma(t.t)
+			if lm != "" && lm != text.to_lower(t.t) { t.m = lm }
+		}
+	}
+	return toks
+}
+
+// The scope the last call read, and what is kept for it.
+doc_scope := undefined
+doc_paras := undefined
+doc_all := undefined
+
+// indexed is a paragraph as the rules read it: its tokens, where each word
+// is, and the chunk and the sentence each token is in.
+indexed := func(scope, from, to) {
+	toks := analyzed(scope, from, to)
+	n := len(toks)
+	at := {}
+	cs := []
+	ce := []
+	ss := []
+	se := []
+	c0 := 0
+	s0 := 0
+	for i := 0; i < n; i++ {
+		t := toks[i]
+		if t.k == "w" {
+			w := text.replace(text.to_lower(t.t), "’", "'", -1)
+			if is_undefined(at[w]) { at[w] = [i] } else { at[w] = append(at[w], i) }
+			// Under what it derives from too, for a rule that asks for that.
+			lm := is_undefined(t.m) ? "" : t.m
+			if lm != "" && lm != w {
+				if is_undefined(at[lm]) { at[lm] = [i] } else { at[lm] = append(at[lm], i) }
+			}
+		}
+		if chunk_ends(t) || i == n - 1 {
+			for j := c0; j <= i; j++ {
+				cs = append(cs, c0)
+				ce = append(ce, i + 1)
+			}
+			c0 = i + 1
+		}
+		if ends(t) || i == n - 1 {
+			for j := s0; j <= i; j++ {
+				ss = append(ss, s0)
+				se = append(se, i + 1)
+			}
+			s0 = i + 1
+		}
+	}
+	return {toks: toks, at: at, cs: cs, ce: ce, ss: ss, se: se}
+}
+
+// paras_of is the scope's paragraphs, read once for every rule: `keys` in
+// order, each "from:to", `by` each one's reading, and `has` the paragraphs
+// each word is in. A paragraph runs through the newlines that end it.
+paras_of := func(scope) {
+	if is_undefined(doc_scope) || doc_scope != scope {
+		doc_scope = scope
+		doc_paras = undefined
+		doc_all = undefined
+	}
+	if is_undefined(doc_paras) {
+		d := vale.kept("harper:paras", scope)
+		if is_undefined(d) {
+			keys := []
+			spans := []
+			by := {}
+			has := {}
+			add := func(from, to) {
+				spans = append(spans, [from, to])
+				key := string(from) + ":" + string(to)
+				p := indexed(scope, from, to)
+				for w, unused in p.at {
+					if is_undefined(has[w]) { has[w] = [key] } else { has[w] = append(has[w], key) }
+				}
+				keys = append(keys, key)
+				by[key] = p
+			}
+			from := 0
+			for m in text.re_find("\n\n+", scope, -1) {
+				add(from, m[0].end)
+				from = m[0].end
+			}
+			if from < len(scope) || from == 0 { add(from, len(scope)) }
+			d = vale.keep("harper:paras", scope, {keys: keys, spans: spans, by: by, has: has})
+			// Every text has "", for a rule that reads all of one.
+			words := {"": true}
+			for w, unused in has { words[w] = true }
+			vale.keep("harper:words", scope, words)
+		}
+		doc_paras = d
+	}
+	return doc_paras
+}
+
+// tokenize is the tokens of scope[from:to], kept for the next rule when it
+// is a paragraph or the whole scope.
+tokenize = func(scope, from, to) {
+	p := paras_of(scope).by[string(from) + ":" + string(to)]
+	if !is_undefined(p) { return p.toks }
+	if from != 0 || to != len(scope) { return analyzed(scope, from, to) }
+	if is_undefined(doc_all) {
+		doc_all = vale.kept("harper:all", scope)
+		if is_undefined(doc_all) { doc_all = vale.keep("harper:all", scope, analyzed(scope, from, to)) }
+	}
+	return doc_all
+}
+
+NOUN := 1 << 0
+PROPER := 1 << 1
+PLURAL := 1 << 2
+SINGULAR := 1 << 3
+MASS := 1 << 4
+COUNTABLE := 1 << 5
+POSSESSIVE := 1 << 6
+PRONOUN := 1 << 7
+VERB := 1 << 8
+LINKING := 1 << 9
+AUX := 1 << 10
+LEMMA := 1 << 11
+THIRD := 1 << 12
+PROG := 1 << 13
+PAST := 1 << 14
+PRETERITE := 1 << 15
+PP := 1 << 16
+ADJ := 1 << 17
+COMPARATIVE := 1 << 18
+SUPERLATIVE := 1 << 19
+ADVERB := 1 << 21
+CONJ := 1 << 22
+DET := 1 << 23
+PREP := 1 << 24
+SWEAR := 1 << 25
+COMMON := 1 << 26
+DETPOSS := 1 << 28
+SUBJECT := 1 << 29
+OBJECT := 1 << 30
+PERSONAL := 1 << 31
+REFLEXIVE := 1 << 32
+QUANTIFIER := 1 << 33
+DEMONSTRATIVE := 1 << 34
+MANNER := 1 << 35
+DEGREE := 1 << 36
+FREQUENCY := 1 << 37
+PRON_PLURAL := 1 << 39
+PRON_SINGULAR := 1 << 40
+FIRST := 1 << 41
+SECOND := 1 << 42
+THIRD_PERSON := 1 << 43
+PRON_POSSESSIVE := 1 << 53
+
+all_of := func(t, bits) { return (fl(t) & bits) == bits }
+some_of := func(t, bits) { return (fl(t) & bits) != 0 }
+mark := func(t, c) { return t.k == "p" && t.t == c }
+
+// is holds Harper's questions of a token, by the name Harper gives them
+// less its `is_`.
+is := {
+	word: func(t) { return t.k == "w" },
+	number: func(t) { return t.k == "n" },
+	punctuation: func(t) { return t.k == "p" },
+	whitespace: func(t) { return t.k == "s" || t.k == "l" },
+	word_like: func(t) { return t.k == "w" || t.k == "n" || !is_undefined(t.like) },
+	oov: func(t) { fl(t); return t.k == "w" && !t.known },
+	common_word: func(t) { fl(t); return !t.known || (t.f & COMMON) != 0 },
+	cardinal_number: func(t) { return t.k == "n" && !text.re_match("(?i)(st|nd|rd|th)$", t.t) },
+	ordinal_number: func(t) { return t.k == "n" && text.re_match("(?i)(st|nd|rd|th)$", t.t) },
+
+	nominal: func(t) { return some_of(t, NOUN | PRONOUN) },
+	noun: func(t) { return all_of(t, NOUN) },
+	proper_noun: func(t) { return all_of(t, NOUN | PROPER) },
+	plural_noun: func(t) { return all_of(t, NOUN | PLURAL) },
+	singular_noun: func(t) { return all_of(t, NOUN) && (some_of(t, SINGULAR) || !some_of(t, PLURAL)) },
+	non_plural_noun: func(t) { return all_of(t, NOUN) && !some_of(t, PLURAL) },
+	possessive_noun: func(t) { return all_of(t, NOUN | POSSESSIVE) },
+	non_possessive_noun: func(t) { return all_of(t, NOUN) && !some_of(t, POSSESSIVE) },
+	mass_noun: func(t) { return all_of(t, NOUN | MASS) },
+	non_mass_noun: func(t) { return all_of(t, NOUN) && !some_of(t, MASS) },
+	countable_noun: func(t) { return all_of(t, NOUN) && (some_of(t, COUNTABLE) || !some_of(t, MASS)) },
+	non_countable_noun: func(t) { return all_of(t, NOUN | MASS) && !some_of(t, COUNTABLE) },
+	mass_noun_only: func(t) { return all_of(t, NOUN | MASS) && !some_of(t, COUNTABLE) },
+
+	pronoun: func(t) { return all_of(t, PRONOUN) },
+	singular_pronoun: func(t) { return all_of(t, PRON_SINGULAR) },
+	plural_pronoun: func(t) { return all_of(t, PRON_PLURAL) },
+	non_plural_pronoun: func(t) { return all_of(t, PRONOUN) && !some_of(t, PRON_PLURAL) },
+	reflexive_pronoun: func(t) { return all_of(t, REFLEXIVE) },
+	personal_pronoun: func(t) { return all_of(t, PERSONAL) },
+	subject_pronoun: func(t) { return all_of(t, SUBJECT) },
+	object_pronoun: func(t) { return all_of(t, OBJECT) },
+	possessive_pronoun: func(t) { return all_of(t, PRON_POSSESSIVE) },
+	first_person_singular_pronoun: func(t) { return all_of(t, FIRST | PRON_SINGULAR) },
+	first_person_plural_pronoun: func(t) { return all_of(t, FIRST | PRON_PLURAL) },
+	second_person_pronoun: func(t) { return all_of(t, SECOND) },
+	third_person_pronoun: func(t) { return all_of(t, THIRD_PERSON) },
+	third_person_singular_pronoun: func(t) { return all_of(t, THIRD_PERSON | PRON_SINGULAR) },
+	third_person_plural_pronoun: func(t) { return all_of(t, THIRD_PERSON | PRON_PLURAL) },
+
+	singular_nominal: func(t) {
+		return (all_of(t, NOUN) && (some_of(t, SINGULAR) || !some_of(t, PLURAL))) || all_of(t, PRON_SINGULAR)
+	},
+	plural_nominal: func(t) { return all_of(t, NOUN | PLURAL) || all_of(t, PRON_PLURAL) },
+	possessive_nominal: func(t) { return all_of(t, NOUN | POSSESSIVE) || all_of(t, DETPOSS) },
+	non_plural_nominal: func(t) {
+		return (all_of(t, NOUN) && !some_of(t, PLURAL)) || (all_of(t, PRONOUN) && !some_of(t, PRON_PLURAL))
+	},
+
+	verb: func(t) { return all_of(t, VERB) },
+	auxiliary_verb: func(t) { return all_of(t, AUX) },
+	linking_verb: func(t) { return all_of(t, LINKING) },
+	verb_lemma: func(t) { return all_of(t, VERB | LEMMA) },
+	verb_past_form: func(t) { return all_of(t, PAST) },
+	verb_regular_past_form: func(t) { return all_of(t, PRETERITE | PP) },
+	verb_simple_past_form: func(t) { return all_of(t, PRETERITE) },
+	verb_past_participle_form: func(t) { return all_of(t, PP) },
+	verb_simple_past_only: func(t) { return all_of(t, PRETERITE) && !some_of(t, PAST | PP) },
+	verb_past_participle_only: func(t) { return all_of(t, PP) && !some_of(t, PAST | PRETERITE) },
+	verb_progressive_form: func(t) { return all_of(t, VERB | PROG) },
+	verb_third_person_singular_present_form: func(t) { return all_of(t, THIRD) },
+
+	adjective: func(t) { return all_of(t, ADJ) },
+	comparative_adjective: func(t) { return all_of(t, COMPARATIVE) },
+	superlative_adjective: func(t) { return all_of(t, SUPERLATIVE) },
+	positive_adjective: func(t) { return all_of(t, ADJ) && !some_of(t, COMPARATIVE | SUPERLATIVE) },
+
+	adverb: func(t) { return all_of(t, ADVERB) },
+	manner_adverb: func(t) { return all_of(t, MANNER) },
+	frequency_adverb: func(t) { return all_of(t, FREQUENCY) },
+	degree_adverb: func(t) { return all_of(t, DEGREE) },
+
+	determiner: func(t) { return all_of(t, DET) },
+	demonstrative_determiner: func(t) { return all_of(t, DEMONSTRATIVE) },
+	possessive_determiner: func(t) { return all_of(t, DETPOSS) },
+	quantifier: func(t) { return all_of(t, QUANTIFIER) },
+	non_quantifier_determiner: func(t) { return all_of(t, DET) && !some_of(t, QUANTIFIER) },
+	non_demonstrative_determiner: func(t) { return all_of(t, DET) && !some_of(t, DEMONSTRATIVE) },
+
+	conjunction: func(t) { return all_of(t, CONJ) },
+	preposition: func(t) { return all_of(t, PREP) },
+	swear: func(t) { return all_of(t, SWEAR) },
+	// Harper counts a determiner twice, so each is a homograph.
+	likely_homograph: func(t) {
+		f := fl(t)
+		count := (f & DET) != 0 ? 2 : 0
+		for bit in [PREP, NOUN, PRONOUN, VERB, CONJ, ADJ, ADVERB] {
+			if (f & bit) != 0 { count++ }
+		}
+		return count > 1
+	},
+
+	lowercase: func(t) { return all_of(t, 1 << 44) },
+	titlecase: func(t) { return all_of(t, 1 << 45) },
+	allcaps: func(t) { return all_of(t, 1 << 46) },
+	lower_camel: func(t) { return all_of(t, 1 << 47) },
+	upper_camel: func(t) { return all_of(t, 1 << 48) },
+	apostrophized: func(t) { return all_of(t, 1 << 51) },
+	roman_numerals: func(t) { return all_of(t, 1 << 52) },
+
+	hyphen: func(t) { return mark(t, "-") },
+	comma: func(t) { return t.k == "p" && text.contains(",、，", t.t) },
+	period: func(t) { return mark(t, ".") },
+	semicolon: func(t) { return mark(t, ";") },
+	quote: func(t) { return t.k == "p" && text.contains("\"“”", t.t) },
+	apostrophe: func(t) { return t.k == "p" && text.contains("'’", t.t) },
+	ellipsis: func(t) { return t.k == "p" && (t.t == "…" || !is_undefined(t.ellipsis)) },
+	currency: func(t) { return t.k == "p" && text.contains("$€£¥¢₽₺฿₩₭₹", t.t) },
+	sentence_terminator: ends,
+	chunk_terminator: chunk_ends
+}
+
+// asked goes on with a search until it is over, making the tests it asks
+// for, and returns its matches: each [start, end, lo, hi].
+asked := func(find, toks) {
+	r := find()
+	for !is_array(r) {
+		r = find(r.tokens ? r.test(toks, r.at) : r.test(toks[r.at]))
+	}
+	return r
+}
+
+// run matches an expression at toks[cur], reading toks[lo:hi] and no more,
+// and returns the [start, end) it took. An expression is one of Vale's
+// patterns; `x` below builds them.
+run := func(e, toks, lo, hi, cur) {
+	r := asked(vale.finder(toks, is_map(e) ? e.p : e, lo, hi, [cur], true), toks)
+	return len(r) == 0 ? undefined : [r[0][0], r[0][1]]
+}
+
+// matches is where an expression matches in toks[lo:hi], as lint finds
+// them: each [start, end], none starting inside the one before.
+matches := func(e, toks, lo, hi) {
+	return asked(vale.finder(toks, is_map(e) ? e.p : e, lo, hi), toks)
+}
+
+lower_all := func(a) {
+	out := []
+	for w in a { out = append(out, text.to_lower(w)) }
+	return out
+}
+
+// The phrases read so far, each as its expression.
+phrases := {}
+
+// What the builders share: a word, whitespace, and what Harper reads as
+// the start and the end of a sentence.
+a_word := ["is", "k", "w"]
+a_space := ["in", "k", ["s", "l"]]
+at_start := ["start", ["first", [["in", "k", ["w", "n"]], ["set", "like"]]]]
+at_end := ["end", ["not", a_space]]
+
+// asks is Harper's questions as patterns, for the ones that are a matter
+// of what a token is or of its bits: Vale answers these itself.
+has := func(bits) { return ["has", "f", bits] }
+some := func(bits) { return ["some", "f", bits] }
+both := func(a, b) { return ["all", [a, b]] }
+either := func(a, b) { return ["first", [a, b]] }
+no := func(a) { return ["not", a] }
+a_mark := ["is", "k", "p"]
+mark_in := func(marks) { return both(a_mark, ["in", "t", marks]) }
+asks := {
+	word: a_word,
+	number: ["is", "k", "n"],
+	punctuation: a_mark,
+	whitespace: a_space,
+	word_like: either(["in", "k", ["w", "n"]], ["set", "like"]),
+	oov: both(a_word, no(["is", "known", true])),
+	common_word: either(no(["is", "known", true]), some(COMMON)),
+
+	nominal: some(NOUN | PRONOUN),
+	noun: has(NOUN),
+	proper_noun: has(NOUN | PROPER),
+	plural_noun: has(NOUN | PLURAL),
+	singular_noun: both(has(NOUN), either(some(SINGULAR), no(some(PLURAL)))),
+	non_plural_noun: both(has(NOUN), no(some(PLURAL))),
+	possessive_noun: has(NOUN | POSSESSIVE),
+	non_possessive_noun: both(has(NOUN), no(some(POSSESSIVE))),
+	mass_noun: has(NOUN | MASS),
+	non_mass_noun: both(has(NOUN), no(some(MASS))),
+	countable_noun: both(has(NOUN), either(some(COUNTABLE), no(some(MASS)))),
+	non_countable_noun: both(has(NOUN | MASS), no(some(COUNTABLE))),
+	mass_noun_only: both(has(NOUN | MASS), no(some(COUNTABLE))),
+
+	pronoun: has(PRONOUN),
+	singular_pronoun: has(PRON_SINGULAR),
+	plural_pronoun: has(PRON_PLURAL),
+	non_plural_pronoun: both(has(PRONOUN), no(some(PRON_PLURAL))),
+	reflexive_pronoun: has(REFLEXIVE),
+	personal_pronoun: has(PERSONAL),
+	subject_pronoun: has(SUBJECT),
+	object_pronoun: has(OBJECT),
+	possessive_pronoun: has(PRON_POSSESSIVE),
+	first_person_singular_pronoun: has(FIRST | PRON_SINGULAR),
+	first_person_plural_pronoun: has(FIRST | PRON_PLURAL),
+	second_person_pronoun: has(SECOND),
+	third_person_pronoun: has(THIRD_PERSON),
+	third_person_singular_pronoun: has(THIRD_PERSON | PRON_SINGULAR),
+	third_person_plural_pronoun: has(THIRD_PERSON | PRON_PLURAL),
+
+	plural_nominal: either(has(NOUN | PLURAL), has(PRON_PLURAL)),
+	possessive_nominal: either(has(NOUN | POSSESSIVE), has(DETPOSS)),
+
+	verb: has(VERB),
+	auxiliary_verb: has(AUX),
+	linking_verb: has(LINKING),
+	verb_lemma: has(VERB | LEMMA),
+	verb_past_form: has(PAST),
+	verb_regular_past_form: has(PRETERITE | PP),
+	verb_simple_past_form: has(PRETERITE),
+	verb_past_participle_form: has(PP),
+	verb_progressive_form: has(VERB | PROG),
+	verb_third_person_singular_present_form: has(THIRD),
+
+	adjective: has(ADJ),
+	comparative_adjective: has(COMPARATIVE),
+	superlative_adjective: has(SUPERLATIVE),
+	positive_adjective: both(has(ADJ), no(some(COMPARATIVE | SUPERLATIVE))),
+
+	adverb: has(ADVERB),
+	manner_adverb: has(MANNER),
+	frequency_adverb: has(FREQUENCY),
+	degree_adverb: has(DEGREE),
+
+	determiner: has(DET),
+	demonstrative_determiner: has(DEMONSTRATIVE),
+	possessive_determiner: has(DETPOSS),
+	quantifier: has(QUANTIFIER),
+	non_quantifier_determiner: both(has(DET), no(some(QUANTIFIER))),
+	non_demonstrative_determiner: both(has(DET), no(some(DEMONSTRATIVE))),
+
+	conjunction: has(CONJ),
+	preposition: has(PREP),
+	swear: has(SWEAR),
+
+	hyphen: mark_in(["-"]),
+	comma: mark_in([",", "、", "，"]),
+	period: mark_in(["."]),
+	semicolon: mark_in([";"]),
+	quote: mark_in(["\"", "“", "”"]),
+	apostrophe: mark_in(["'", "’"]),
+	currency: mark_in(["$", "€", "£", "¥", "¢", "₽", "₺", "฿", "₩", "₭", "₹"]),
+	sentence_terminator: either(["is", "k", "b"], mark_in([".", "!", "?"]))
+}
+
+// set_of is one of these words, in any case and with either apostrophe.
+set_of := func(a) {
+	out := []
+	for w in a {
+		out = append(out, w)
+		if text.contains(w, "'") { out = append(out, text.replace(w, "'", "’", -1)) }
+	}
+	return ["all", [a_word, ["among", "t", out]]]
+}
+
+// marks is the marks Harper holds to be the one c is.
+marks := func(c) {
+	for kind in ["'’", "\"“”", ",、，"] {
+		if text.contains(kind, c) {
+			out := []
+			for m in kind { out = append(out, string(m)) }
+			return out
+		}
+	}
+	return [c]
+}
+
+// x builds expressions, each after the Harper expression it is named for.
+x := {
+	seq: func(...a) { return ["seq", a] },
+	// word is a word in any case; exact is the word as written.
+	word: func(w) { return ["all", [a_word, ["like", "t", text.to_lower(w)]]] },
+	exact: func(w) { return ["all", [a_word, ["is", "t", w]]] },
+	set: func(...a) { return set_of(lower_all(a)) },
+	// words is its words with whitespace between.
+	words: func(...a) {
+		out := []
+		for i, w in a {
+			if i > 0 { out = append(out, a_space) }
+			out = append(out, ["all", [a_word, ["like", "t", text.to_lower(w)]]])
+		}
+		return ["seq", out]
+	},
+	// phrase is a fixed phrase, read as Harper reads it.
+	phrase: func(s) {
+		if !is_undefined(phrases[s]) { return phrases[s] }
+		out := []
+		for t in lexed(s, 0, len(s)) {
+			if t.k == "w" {
+				out = append(out, ["all", [a_word, ["like", "t", text.to_lower(t.t)]]])
+			} else if t.k == "p" {
+				out = append(out, ["all", [["is", "k", "p"], ["in", "t", marks(t.t)]]])
+			} else if t.k == "n" {
+				out = append(out, ["is", "k", "n"])
+			} else {
+				out = append(out, a_space)
+			}
+		}
+		phrases[s] = ["seq", out]
+		return phrases[s]
+	},
+	ws: func() { return a_space },
+	ws_h: func() { return ["first", [a_space, ["all", [["is", "k", "p"], ["is", "t", "-"]]]]] },
+	ows: func() { return ["opt", a_space] },
+	any: func() { return ["any"] },
+	any_word: func() { return a_word },
+	number: func() { return ["is", "k", "n"] },
+	punct: func(c) { return ["all", [["is", "k", "p"], ["in", "t", marks(c)]]] },
+	// is asks one of Harper's questions of the token, by its name; kind
+	// asks one of the rule's own, and tok asks it of (toks, i).
+	is: func(name) {
+		ask := asks[name]
+		return is_undefined(ask) ? ["test", is[name]] : ask
+	},
+	kind: func(f) { return ["test", f] },
+	tok: func(f) { return ["test_at", f] },
+	upos: func(...a) { return ["in", "pos", a] },
+	prog: func() { return ["has", "f", VERB | PROG] },
+	derived: func(w) {
+		w = text.to_lower(w)
+		return ["all", [a_word, ["first", [["like", "t", w], ["is", "m", w]]]]]
+	},
+	opt: func(e) { return ["opt", e] },
+	any_of: func(...a) { return ["first", a] },
+	longest: func(...a) { return ["longest", a] },
+	all: func(...a) { return ["all", a] },
+	unless: func(e) { return ["not", e] },
+	but_not: func(a, b) { return ["all", [a, ["not", b]]] },
+	zero_or_more: func(e) { return ["many", e, 0] },
+	one_or_more: func(e) { return ["many", e, 1] },
+	// spaced is one or more of e with whitespace between.
+	spaced: func(e) { return ["seq", [e, ["many", ["seq", [a_space, e]], 0]]] },
+	filter: func(...a) { return ["within", a] },
+	start: func() { return at_start },
+	end: func() { return at_end },
+	// word_except is any token but these words, in any case.
+	word_except: func(...a) {
+		return ["test", func(t) {
+			if t.k != "w" { return true }
+			lw := text.to_lower(t.t)
+			for w in a {
+				if lw == w { return false }
+			}
+			return true
+		}]
+	}
+}
+
+modals := ["can", "can't", "could", "may", "might", "must", "shall", "shan't", "should", "will", "won't", "would", "ought", "dare"]
+time_units := ["microsecond", "millisecond", "second", "minute", "hour", "day", "week", "month", "year", "decade", "moment", "night", "weekend"]
+
+// Harper's stock patterns.
+x.modal = func() {
+	out := ["cannot"]
+	for w in modals { out = append(out, w, w + "n't") }
+	return set_of(out)
+}
+x.modal_with_errors = func() {
+	out := ["cannot"]
+	for w in modals { out = append(out, w, w + "n't", w + "nt") }
+	return set_of(out)
+}
+x.inflection_of_be = func() { return set_of(["be", "am", "is", "are", "was", "were", "been", "being"]) }
+x.indefinite_article = func() { return set_of(["a", "an"]) }
+x.relative_pronoun = func() { return set_of(["that", "which", "who", "whom", "whose"]) }
+x.prepositional_preceder = func() {
+	return set_of(["accustomed", "addicted", "adjacent", "allergic", "attached", "attuned", "committed",
+		"connected", "dedicated", "devoted", "immune", "oblivious", "opposed", "partial", "prone",
+		"receptive", "related", "resistant", "sensitive", "subject", "susceptible", "used"])
+}
+x.time_unit = func() {
+	out := ["ms"]
+	for w in time_units { out = append(out, w, w + "s", w + "'s") }
+	return set_of(out)
+}
+x.time_unit_plural = func() {
+	out := []
+	for w in time_units { out = append(out, w + "s") }
+	return set_of(out)
+}
+x.pronoun_be = func() {
+	return ["first", [
+		["seq", [asks.subject_pronoun, a_space, set_of(["am", "are", "is", "was", "were"])]],
+		set_of(["i'm", "we're", "you're", "he's", "she's", "it's", "they're"])]]
+}
+x.reflexive_pronoun = func() { return asks.reflexive_pronoun }
+x.reflexive_pronoun_with_errors = func() {
+	return ["first", [asks.reflexive_pronoun, set_of(["hisself", "oneselves", "theirself", "theirselves", "themself"])]]
+}
+// nominal_phrase is adjectives, determiners and -ing verbs, then a nominal.
+x.nominal_phrase = func() {
+	lead := func(t) { return is.adjective(t) || is.determiner(t) || is.verb_progressive_form(t) }
+	return ["seq", [["many", ["seq", [["test", lead], a_space]], 0], asks.nominal]]
+}
+
+// paragraphs returns the tokens of each paragraph that `pattern`, a regular
+// expression, finds something in; all of them when it is "".
+paragraphs := func(scope, pattern) {
+	if pattern == "" { return [tokens(scope)] }
+	out := []
+	done := -1
+	for m in text.re_find(pattern, scope, -1) {
+		at := m[0].begin
+		if at < done { continue }
+		from := text.last_index(scope[:at], "\n\n")
+		from = from < 0 ? 0 : from + 2
+		to := text.index(scope[at:], "\n\n")
+		to = to < 0 ? len(scope) : at + to
+		// The break that ends a paragraph is its last token.
+		for to < len(scope) && scope[to:to+1] == "\n" { to++ }
+		done = to
+		out = append(out, tokenize(scope, from, to))
+	}
+	return out
+}
+
+// said is the words a part asks for when it asks for a word, in lowercase,
+// or undefined.
+said := func(e) {
+	if e[0] != "all" || len(e[1]) != 2 || e[1][0] != a_word { return undefined }
+	ask := e[1][1]
+	k := ask[0]
+	if k == "like" { return [ask[2]] }
+	if k == "is" { return [text.to_lower(ask[2])] }
+	if k == "among" { return ask[2] }
+	if k == "first" && len(ask[1]) == 2 && ask[1][0][0] == "like" { return [ask[1][0][2]] }
+	return undefined
+}
+
+// width is how many tokens an expression takes when that is always the
+// same, or undefined.
+width := undefined
+width = func(e) {
+	k := e[0]
+	if k == "start" || k == "end" { return 0 }
+	if k == "seq" {
+		n := 0
+		for c in e[1] {
+			w := width(c)
+			if is_undefined(w) { return undefined }
+			n += w
+		}
+		return n
+	}
+	if k == "longest" || k == "first" {
+		n := undefined
+		for c in e[1] {
+			w := width(c)
+			if is_undefined(w) || (!is_undefined(n) && w != n) { return undefined }
+			n = w
+		}
+		return n
+	}
+	if k == "opt" || k == "many" || k == "within" { return undefined }
+	if k == "all" { return is_undefined(said(e)) ? undefined : 1 }
+	return 1
+}
+
+// rarity is how seldom one of words is in a text, going by the shortest.
+rarity := func(words) {
+	n := 0
+	for w in words {
+		if n == 0 || len(w) < n { n = len(w) }
+	}
+	return n
+}
+
+// needed is words one of which is in whatever an expression matches, or
+// undefined for an expression that asks for no word.
+needed := undefined
+needed = func(e) {
+	words := said(e)
+	if !is_undefined(words) { return words }
+	k := e[0]
+	if k == "within" { return needed(e[1][0]) }
+	if k == "many" { return e[2] > 0 ? needed(e[1]) : undefined }
+	if k == "seq" || k == "all" {
+		best := undefined
+		for c in e[1] {
+			a := needed(c)
+			if !is_undefined(a) && (is_undefined(best) || rarity(a) > rarity(best)) { best = a }
+		}
+		return best
+	}
+	if k == "longest" || k == "first" {
+		all := []
+		for c in e[1] {
+			a := needed(c)
+			if is_undefined(a) { return undefined }
+			all = append(all, a...)
+		}
+		return len(all) > 0 ? all : undefined
+	}
+	return undefined
+}
+
+// starts tells where an expression can match from what it must read: each
+// [offset, words] says a match has one of the words that many tokens in,
+// and every match answers to one of them. It is undefined for an
+// expression that says no such thing.
+starts := undefined
+starts = func(e) {
+	words := said(e)
+	if !is_undefined(words) { return [[0, words]] }
+	k := e[0]
+	if k == "within" { return starts(e[1][0]) }
+	if k == "many" { return e[2] > 0 ? starts(e[1]) : undefined }
+	if k == "seq" {
+		// The part with the rarest words, of those a fixed way in.
+		best := undefined
+		most := 0
+		off := 0
+		for c in e[1] {
+			a := starts(c)
+			if !is_undefined(a) {
+				words := []
+				for s in a { words = append(words, s[1]...) }
+				if rarity(words) > most {
+					most = rarity(words)
+					best = []
+					for s in a { best = append(best, [s[0] + off, s[1]]) }
+				}
+			}
+			w := width(c)
+			if is_undefined(w) { break }
+			off += w
+		}
+		return best
+	}
+	if k == "all" {
+		for c in e[1] {
+			a := starts(c)
+			if !is_undefined(a) { return a }
+		}
+		return undefined
+	}
+	if k == "longest" || k == "first" {
+		all := []
+		for c in e[1] {
+			a := starts(c)
+			if is_undefined(a) { return undefined }
+			all = append(all, a...)
+		}
+		return len(all) > 0 ? all : undefined
+	}
+	return undefined
+}
+
+// merged is two lists of places in order, as one.
+merged := func(x, y) {
+	if len(x) == 0 { return y }
+	if len(y) == 0 { return x }
+	out := []
+	a := 0
+	b := 0
+	for a < len(x) || b < len(y) {
+		if b >= len(y) || (a < len(x) && x[a] < y[b]) {
+			out = append(out, x[a])
+			a++
+		} else {
+			if a < len(x) && x[a] == y[b] { a++ }
+			out = append(out, y[b])
+			b++
+		}
+	}
+	return out
+}
+
+// keyed is a word as the index has it.
+keyed := func(w) { return text.replace(w, "’", "'", -1) }
+
+// ready is an expression as lint looks for it: read once, with the words a
+// text must have and where a match starts. A rule that makes one in its
+// setup makes it once.
+ready := func(e) {
+	if is_map(e) { return e }
+	words := [""]
+	need := needed(e)
+	if !is_undefined(need) {
+		words = []
+		for w in need { words = append(words, keyed(w)) }
+	}
+	// The words are the expression's own lists: these are copies.
+	from := undefined
+	found := starts(e)
+	if !is_undefined(found) {
+		from = []
+		for s in found {
+			as_keyed := []
+			for w in s[1] { as_keyed = append(as_keyed, keyed(w)) }
+			from = append(from, [s[0], as_keyed])
+		}
+	}
+	return {p: vale.pattern(e), words: words, from: from}
+}
+
+// lint runs an expression as Harper runs a linter's: over each chunk, or
+// each sentence when opts.sentences is set, dropping a match that starts
+// inside the one before. fn is given each match -- {toks, s, e, lo, hi,
+// begin, end, text}, the match being toks[s:e] in the unit toks[lo:hi] --
+// and returns the finding, a list of them, or undefined.
+lint := func(scope, e, opts, fn) {
+	e = ready(e)
+	// The rule is not run again on a text with none of its words.
+	vale.needs("harper:words", scope, e.words)
+
+	out := []
+	from := e.from
+	d := paras_of(scope)
+	keys := d.keys
+	if !is_undefined(from) && len(keys) > 1 {
+		// Only the paragraphs a word is in, in order.
+		seen := {}
+		for s in from {
+			for w in s[1] {
+				in_ := d.has[w]
+				if !is_undefined(in_) {
+					for key in in_ { seen[key] = true }
+				}
+			}
+		}
+		if len(seen) == 0 { return out }
+		some := []
+		for key in keys {
+			if !is_undefined(seen[key]) { some = append(some, key) }
+		}
+		keys = some
+	}
+	if is_undefined(from) && len(keys) > 1 {
+		if e.words[0] != "" {
+			// Only the paragraphs with a word it needs.
+			seen := {}
+			for w in e.words {
+				in_ := d.has[w]
+				if !is_undefined(in_) {
+					for key in in_ { seen[key] = true }
+				}
+			}
+			some := []
+			for key in keys {
+				if !is_undefined(seen[key]) { some = append(some, key) }
+			}
+			keys = some
+		} else if !is_undefined(opts.anchor) && opts.anchor != "" {
+			// Only the paragraphs the rule's own pattern finds something in.
+			some := []
+			i := 0
+			for m in text.re_find(opts.anchor, scope, -1) {
+				at := m[0].begin
+				for i < len(keys) && d.spans[i][1] <= at { i++ }
+				if i < len(keys) && d.spans[i][0] <= at {
+					some = append(some, keys[i])
+					i++
+				}
+			}
+			keys = some
+		}
+	}
+	for key in keys {
+		p := d.by[key]
+		// Only where one of its words is, when it says where that is.
+		cand := undefined
+		if !is_undefined(from) {
+			cand = []
+			for s in from {
+				for w in s[1] {
+					where := p.at[w]
+					if is_undefined(where) { continue }
+					if s[0] > 0 {
+						back := []
+						for i in where {
+							if i >= s[0] { back = append(back, i - s[0]) }
+						}
+						where = back
+					}
+					cand = merged(cand, where)
+				}
+			}
+			if len(cand) == 0 { continue }
+		}
+		toks := p.toks
+		find := vale.finder(toks, e.p, opts.sentences ? p.ss : p.cs, opts.sentences ? p.se : p.ce, cand)
+		for m in asked(find, toks) {
+			b := toks[m[0]].b
+			end := toks[m[1]-1].e
+			r := fn({toks: toks, s: m[0], e: m[1], lo: m[2], hi: m[3], begin: b, end: end, text: scope[b:end]})
+			if is_array(r) {
+				if len(r) > 0 { out = append(out, r...) }
+			} else if !is_undefined(r) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// scan returns where a Weir expression matches, each {begin, end, text}.
+scan := func(scope, e, pattern, sentences) {
+	return lint(scope, e, {anchor: pattern, sentences: sentences}, func(m) {
+		return {begin: m.begin, end: m.end, text: m.text}
+	})
+}
+
+// match_case gives `value` the case of `like`, letter for letter, as Harper
+// does: past the end of `like`, its last letter's case goes on.
+match_case := func(value, like) {
+	cases := []
+	for c in like {
+		s := string(c)
+		lo := text.to_lower(s)
+		up := text.to_upper(s)
+		if lo != up { cases = append(cases, s == up) }
+	}
+	out := ""
+	upper := false
+	i := 0
+	for c in value {
+		s := string(c)
+		if text.to_lower(s) != text.to_upper(s) && i < len(cases) {
+			upper = cases[i]
+			i++
+		}
+		out += upper ? text.to_upper(s) : text.to_lower(s)
+	}
+	return out
+}
+
+// A rule that reads the tokens itself reads every text.
+whole := func(scope) { vale.needs("harper:words", scope, [""]) }
+
+export {
+	tokens: func(scope) { whole(scope); return tokens(scope) },
+	tokenize: func(scope, from, to) { whole(scope); return tokenize(scope, from, to) },
+	paragraphs: func(scope, pattern) { whole(scope); return paragraphs(scope, pattern) },
+	ends: ends,
+	chunk_ends: chunk_ends,
+	ws: ws,
+	entry: entry,
+	exact: exact,
+	flags: flags,
+	lemma: lemma,
+	near: near,
+	pos: pos,
+	is: is,
+	x: x,
+	run: run,
+	matches: matches,
+	ready: ready,
+	lint: lint,
+	scan: scan,
+	match_case: match_case,
+	PRON_POSSESSIVE: 1 << 53,
+	DETPOSS: 1 << 28, SUBJECT: 1 << 29, OBJECT: 1 << 30, PERSONAL: 1 << 31,
+	REFLEXIVE: 1 << 32, QUANTIFIER: 1 << 33, DEMONSTRATIVE: 1 << 34, MANNER: 1 << 35,
+	DEGREE: 1 << 36, FREQUENCY: 1 << 37, AFFIX: 1 << 38, PRON_PLURAL: 1 << 39,
+	PRON_SINGULAR: 1 << 40, FIRST: 1 << 41, SECOND: 1 << 42, THIRD_PERSON: 1 << 43,
+	O_LOWER: 1 << 44, O_TITLE: 1 << 45, O_ALLCAPS: 1 << 46, O_LOWER_CAMEL: 1 << 47,
+	O_UPPER_CAMEL: 1 << 48, O_MULTIWORD: 1 << 49, O_HYPHENATED: 1 << 50,
+	O_APOSTROPHE: 1 << 51, O_ROMAN: 1 << 52,
+	NOUN: 1 << 0, PROPER: 1 << 1, PLURAL: 1 << 2, SINGULAR: 1 << 3, MASS: 1 << 4,
+	COUNTABLE: 1 << 5, POSSESSIVE: 1 << 6, PRONOUN: 1 << 7, VERB: 1 << 8,
+	LINKING: 1 << 9, AUX: 1 << 10, LEMMA: 1 << 11, THIRD: 1 << 12, PROG: 1 << 13,
+	PAST: 1 << 14, PRETERITE: 1 << 15, PP: 1 << 16, ADJ: 1 << 17,
+	COMPARATIVE: 1 << 18, SUPERLATIVE: 1 << 19, POSITIVE: 1 << 20, ADVERB: 1 << 21,
+	CONJ: 1 << 22, DET: 1 << 23, PREP: 1 << 24, SWEAR: 1 << 25, COMMON: 1 << 26,
+	US: 1 << 27
+}

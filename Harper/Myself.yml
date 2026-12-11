@@ -1,0 +1,19 @@
+---
+# Hand-written from Harper's Myself: `my self` where the closed compound `myself` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean the closed compound `myself`?"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.words("my", "self"))
+script: |
+  matches := h.lint(scope, expr, {anchor: "(?i)\\bmy\\s+self"}, func(m) {
+    return {begin: m.begin, end: m.end, fix: h.match_case("myself", m.text)}
+  })

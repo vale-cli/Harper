@@ -1,0 +1,49 @@
+---
+# Hand-written from Harper's Damages: plural `damages` outside the context
+# of a court case.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Singular `damage` is correct when not referring to a court case."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  keywords := "|case|cases|claim|claims|judgment|judgments|liabilities|liability|liable|settlement|settlements|warranty|"
+  pay_det := x.seq(x.set("paid", "pay", "paying", "pays"),
+    x.opt(x.seq(x.ws(), x.is("determiner"))), x.ws())
+  expr := h.ready(x.word("damages"))
+script: |
+  matches := h.lint(scope, expr, {sentences: true}, func(m) {
+    toks := m.toks
+    t := toks[m.s]
+    if m.e + 1 < m.hi && h.is.whitespace(toks[m.e]) && toks[m.e+1].k == "w" {
+      nx := toks[m.e+1]
+      if h.is.object_pronoun(nx) || h.is.noun(nx) { return undefined }
+    }
+    if m.s - 2 >= m.lo && h.is.whitespace(toks[m.s-1]) && toks[m.s-2].k == "w" {
+      pv := toks[m.s-2]
+      noun := (h.is.adjective(pv) || h.is.determiner(pv) || h.is.preposition(pv)) && text.to_lower(pv.t) != "to"
+      verb := h.is.auxiliary_verb(pv) || (h.is.subject_pronoun(pv) && h.is.third_person_singular_pronoun(pv))
+      if verb && !noun { return undefined }
+    }
+    // Paying damages, as long as the verb is in the later half of what
+    // comes before.
+    n := m.s - m.lo
+    count := 0
+    for i := n - 2; i >= 0; i-- {
+      if !is_undefined(h.run(pay_det, toks, m.lo, m.s, m.lo + i)) { break }
+      count++
+    }
+    if count < n / 2 { return undefined }
+    for i := m.lo; i < m.hi; i++ {
+      if i >= m.s && i < m.e { continue }
+      if text.contains(keywords, "|" + text.to_lower(toks[i].t) + "|") { return undefined }
+    }
+    return {begin: t.b, end: t.e, fix: t.t[:6]}
+  })

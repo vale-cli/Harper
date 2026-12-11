@@ -1,0 +1,50 @@
+---
+# Hand-written from Harper's UpdatePlaceNames: a place by a name it no
+# longer goes by.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This place is now officially known by another name"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  places := [
+    [1984, "Burkina Faso", "Upper Volta"], [1985, "Côte d'Ivoire", "Ivory Coast"],
+    [2018, "Eswatini", "Swaziland"], [1993, "Kata Tjuta", "The Olgas"], [1993, "Uluru", "Ayers Rock"],
+    [1961, "Dushanbe", "Stalinabad"], [1979, "Beijing", "Peking"], [0, "Guangzhou", "Canton"],
+    [1945, "Taiwan", "Formosa"], [1991, "Ulaanbaatar", "Ulan Bator"], [1945, "Gdańsk", "Danzig"],
+    [1992, "Podgorica", "Titograd"], [1936, "Tbilisi", "Tiflis"], [2022, "Türkiye", "Turkey"],
+    [2006, "Bengaluru", "Bangalore"], [1996, "Chennai", "Madras"], [2007, "Kochi", "Cochin"],
+    [2001, "Kolkata", "Calcutta"], [1995, "Mumbai", "Bombay"], [2014, "Mysuru", "Mysore"],
+    [2006, "Puducherry", "Pondicherry"], [1978, "Pune", "Poona"],
+    [1991, "Thiruvananthapuram", "Trivandrum"], [2013, "CDMX", "DF"], [1997, "Samoa", "Western Samoa"],
+    [1980, "Vanuatu", "New Hebrides"], [1946, "Kaliningrad", "Königsberg"],
+    [1991, "Saint Petersburg", "Leningrad"], [1991, "Saint Petersburg", "Petrograd"],
+    [1961, "Volgograd", "Stalingrad"], [2000, "Busan", "Pusan"], [2018, "Chattogram", "Chittagong"],
+    [1982, "Dhaka", "Dacca"], [1972, "Sri Lanka", "Ceylon"], [1989, "Cambodia", "Kampuchea"],
+    [1976, "Ho Chi Minh City", "Saigon"], [2017, "Melaka", "Malacca"], [1989, "Myanmar", "Burma"],
+    [1939, "Thailand", "Siam"], [2002, "Timor-Leste", "East Timor"], [1989, "Yangon", "Rangoon"],
+    [1992, "Kharkiv", "Kharkov"], [1992, "Kyiv", "Kiev"], [1992, "Luhansk", "Lugansk"],
+    [1992, "Lviv", "Lvov"], [1992, "Odesa", "Odessa"], [1992, "Vinnytsia", "Vinnitsa"],
+    [1992, "Zaporizhzhia", "Zaporozhye"]]
+  phrases := []
+  by_old := {}
+  for p in places {
+    phrases = append(phrases, x.phrase(p[2]))
+    by_old[p[2]] = p
+  }
+  expr := h.ready(x.longest(phrases...))
+script: |
+  // Any capitalization matches, but only the name as written is reported.
+  matches := h.lint(scope, expr, {}, func(m) {
+    p := by_old[m.text]
+    if is_undefined(p) { return undefined }
+    msg := p[0] > 0 ? "This place has been officially known as '" + p[1] + "' since " + string(p[0]) :
+      "This place is now officially known as '" + p[1] + "'"
+    return {begin: m.begin, end: m.end, fix: p[1], message: msg}
+  })

@@ -1,0 +1,83 @@
+---
+# Hand-written from Harper's ThrowRubbish: throwing rubbish rather than
+# throwing it away.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "To dispose of rubbish we don't just throw it, we throw it away"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is := h.is
+  throws := "|throw|throws|threw|thrown|throwing|"
+  junk := "|rubbish|trash|garbage|junk|"
+  adv_prep := "|away|out|back|everywhere|in|into|at|on|"
+script: |
+  // Harper looks up the word after the rubbish by its place in the chunk,
+  // counted from the start of the document, so the document's first tokens
+  // are read as far as needed.
+  head := []
+  read := 0
+  doc_tok := func(i) {
+    for i >= len(head) && read < len(scope) {
+      to := read == 0 ? 2000 : read * 2
+      if to >= len(scope) {
+        to = len(scope)
+      } else {
+        cut := text.index(scope[to:], "\n\n")
+        to = cut < 0 ? len(scope) : to + cut
+      }
+      head = h.tokenize(scope, 0, to)
+      read = to
+    }
+    return i < len(head) ? head[i] : undefined
+  }
+  as_adjective := func(ci) {
+    sp := doc_tok(ci + 1)
+    if is_undefined(sp) || !is.whitespace(sp) { return false }
+    next := doc_tok(ci + 2)
+    if is_undefined(next) || next.k != "w" || !is.noun(next) { return false }
+    return !(is.verb_progressive_form(next) && text.has_suffix(text.to_lower(next.t), "ing"))
+  }
+
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)thr[eo]w") {
+    n := len(toks)
+    from := 0
+    for from < n {
+      to := from
+      for to < n && !h.chunk_ends(toks[to]) { to++ }
+      if to < n { to++ }
+      for vi := from; vi < to; vi++ {
+        v := toks[vi]
+        if v.k != "w" || !text.contains(throws, "|" + text.to_lower(v.t) + "|") || !is.verb(v) { continue }
+        adv_seen := false
+        junk_seen := false
+        last := -1
+        for j := vi + 1; j < to; j++ {
+          w := "|" + text.to_lower(toks[j].t) + "|"
+          if text.contains(adv_prep, w) {
+            adv_seen = true
+            last = j
+            if junk_seen { break }
+          }
+          if text.contains(junk, w) {
+            if as_adjective(j - from) { continue }
+            junk_seen = true
+            last = j
+            if adv_seen { break }
+          }
+        }
+        if junk_seen && !adv_seen {
+          end := toks[last].e
+          matches = append(matches, {begin: v.b, end: end, fix: v.t + " away" + scope[v.e:end]})
+        }
+      }
+      from = to
+    }
+  }

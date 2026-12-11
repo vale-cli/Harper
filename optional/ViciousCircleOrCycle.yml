@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's ViciousCircleOrCycle: `viscous circle` or
+# `viscous cycle` for the idiom with `vicious`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The idiom uses the word `vicious`, not `viscous`, which describes thick liquids."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("viscous"), x.ws(), x.set("circle", "circles", "cycle", "cycles"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("vicious", t.t)}
+  })

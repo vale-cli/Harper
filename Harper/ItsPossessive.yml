@@ -1,35 +1,38 @@
 ---
-# Hand-written from Harper's ItsPossessive, mid-sentence branch:
-#   a verb or preposition, then `it's`, then a noun or an ordinal
-#
-# `it's` is two tokens -- `it` and `'s` -- so both are matched and both marked,
-# and the fix replaces the pair. The ordinal is why the last slot is a Penn tag
-# rather than a universal one: "it's 3rd iteration" is the same mistake, and
-# `CD` says so where `NOUN` cannot.
-#
-# The noun slot carries a pattern as well as a tag because Penn and Harper
-# disagree about one closed set: `somebody`, `anyone`, `nothing` and the rest
-# are `NN` to Penn and `PRON` to Harper, so "it's somebody else's problem" --
-# a contraction, not a possessive -- matched a slot Harper reads as a pronoun.
-# A token's pattern and tag are both required, so naming the set excludes it.
+# Hand-written from Harper's ItsPossessive: `it's` where the possessive
+# `its` belongs.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: sequence
-message: "Use the possessive `its` here."
+extends: script
+message: "Use the possessive pronoun `its` (without an apostrophe) to show ownership. The word `it's` (with an apostrophe) is a contraction of 'it is' or 'it has' and should not be used to indicate possession."
 level: warning
-ignorecase: true
-model: harper
-action:
-  name: replace
-  params:
-    - "its"
-tokens:
-  - tag: 'VB[DGNPZ]?|IN'
-  - pattern: 'it'
-    target: true
-  - pattern: "'s"
-    target: true
-  - pattern: '^(?!(?:some|any|every|no)(?:body|one|thing)$).+$'
-    tag: 'NNP?S?|CD'
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  its := x.word("it's")
+  noun := x.any_of(x.upos("NOUN", "PROPN"), x.is("ordinal_number"))
+  subject := x.any_of(x.upos("NOUN", "PROPN"), x.kind(func(t) {
+    return is.ordinal_number(t) || ((is.noun(t) || is.proper_noun(t)) && !is.adjective(t) && !is.adverb(t))
+  }))
+  follows := func() { return x.upos("VERB", "PART", "ADP", "NOUN", "PRON", "SCONJ", "CCONJ", "ADV") }
+  e := x.any_of(
+    x.seq(x.upos("VERB", "ADP"), x.ws(), its, x.opt(x.seq(x.ws(), x.upos("ADJ"))), x.ws(), noun),
+    x.seq(x.start(), its, x.ws(), noun, x.unless(x.seq(x.ws(), follows()))),
+    x.seq(x.start(), its, x.ws(), subject, x.ws(), x.upos("VERB", "AUX")),
+    x.seq(x.start(), its, x.ws(), x.upos("ADJ"), x.ws(), x.unless(follows())),
+    x.seq(x.start(), x.upos("CCONJ"), x.ws(), its, x.ws(), noun, x.unless(x.seq(x.ws(), follows()))),
+    x.words("it's", "various"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // `it's` is the first word of the match, or the second.
+    t := m.toks[m.s]
+    if text.to_lower(t.t) != "it's" { t = m.toks[m.s+2] }
+    return {begin: t.b, end: t.e, fix: h.match_case("its", t.t)}
+  })

@@ -1,0 +1,39 @@
+---
+# Hand-written from Harper's ConvenientStore: `convenient store` where the words
+# around it speak of shopping.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `convenience store`?"
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  nouns := "|11|24|7|99|alcohol|around|beer|bhd|brands|business|buy|cafes|chain|clerk|coffee|coupon|coupons|" +
+    "deli|eleven|family|familymart|groceries|grocery|kk|liquor|located|location|locations|lotus|malaysia|" +
+    "mall|market|mart|marts|minimart|ministop|mrt|mynews|near|nearby|neighborhood|neighbourhood|products|" +
+    "purchase|receipt|restaurant|restaurants|retail|retailers|sdn|seven|shop|shopping|shops|singapore|" +
+    "snack|snacks|sold|speedmart|stalls|station|supermarket|supermarkets|tesco|traded|"
+  adjs := "|api|cache|client|database|db|dbms|docs|extension|gui|methods|redis|server|stored|type|value|yaml|"
+  e := x.seq(x.word("convenient"), x.ws(), x.set("store", "stores"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true}, func(m) {
+    noun := 0
+    adj := 0
+    for i := m.lo; i < m.hi; i++ {
+      t := m.toks[i]
+      if (i >= m.s && i < m.e) || !h.is.word_like(t) { continue }
+      w := "|" + text.to_lower(t.t) + "|"
+      if text.contains(nouns, w) { noun++ }
+      if text.contains(adjs, w) { adj++ }
+    }
+    if adj >= noun { return undefined }
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("convenience", t.t)}
+  })

@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's TheProperNounPossessive: `the` before a proper
+# noun in the possessive.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The definite article `the` is redundant before a proper noun in the possessive."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.word("the"), x.ws(), x.kind(func(t) {
+    return is.possessive_noun(t) && is.titlecase(t) && !is.lowercase(t) &&
+      text.replace(text.to_lower(t.t), "’", "'", -1) != "internet's"
+  }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.toks[m.s].b, end: m.toks[m.s+1].e}
+  })

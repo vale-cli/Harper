@@ -29,12 +29,16 @@ generate: check-ref $(DICT)
 	rm -f generated/*.yml
 	go run ./cmd/weirgen -dir $(WEIR) -out generated -model harper
 	go run ./cmd/rustgen -dir $(LINT) -dict $(DICT) -out generated -model harper
+	go run ./cmd/mapgen -dir $(LINT) -out generated
 	go run ./cmd/adjgen -dict $(DICT) -out generated
 
 # The dictionary comes out of harper-cli a word at a time and takes minutes to
 # build, so it is a file target: it only rebuilds when it is missing.
+# The same pass writes generated/lib: the dictionary, the lemmas and the tagger
+# that the script rules import.
 $(DICT): | generated
-	go run ./cmd/dictgen -cli $(HARPER_CLI) -out $@
+	go run ./cmd/dictgen -cli $(HARPER_CLI) -out $@ \
+		-lib generated/lib -model $(HARPER)/harper-brill/trained_tagger_model.json
 
 generated:
 	mkdir -p generated
@@ -64,12 +68,11 @@ verify: check-ref package
 	go run ./cmd/weircheck -dir $(WEIR) -styles $(STAGE)/Harper/styles -style Harper
 	go run ./cmd/offcheck -harper $(HARPER_CLI)
 
-# measure reports precision and recall against Harper itself. `-ported` limits
-# the comparison to rules this style claims to implement, which is the number
-# to watch while porting; drop it to see the whole gap.
+# measure reports precision and recall against Harper itself, every rule on
+# both sides.
 .PHONY: measure
 measure: $(CORPUS)
-	go run ./cmd/oracle -ported -harper $(HARPER_CLI) $(CORPUS)
+	go run ./cmd/oracle -harper $(HARPER_CLI) $(CORPUS)
 
 # The corpus is Harper's own examples. It is a file target because the line
 # numbers in it are what two tools' findings are matched on: rebuilding it

@@ -1,0 +1,32 @@
+---
+# Hand-written from Harper's WhomSubjectOfVerb: `whom` as the subject of a verb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "“Whom” is used for the object of a verb and “who” is used for the subject of a verb."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.set("whom", "whomever", "whomsoever"), x.ws(),
+    x.any_of(
+      x.kind(func(t) { return is.verb_third_person_singular_present_form(t) || is.verb_simple_past_form(t) }),
+      x.modal_with_errors()))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // `each of whom`, `many of whom`.
+    if m.s - m.lo >= 4 && is.whitespace(m.toks[m.s-1]) && text.to_lower(m.toks[m.s-2].t) == "of" &&
+      is.whitespace(m.toks[m.s-3]) {
+      w := text.to_lower(m.toks[m.s-4].t)
+      if w == "each" || w == "many" { return undefined }
+    }
+    whom := m.toks[m.s]
+    return {begin: whom.b, end: whom.e, fix: h.match_case(whom.t[:3] + whom.t[4:], whom.t)}
+  })

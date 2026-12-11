@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's HaveTakeALook: `have a look` where American
+# English says `take a look`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "American English prefers `take a look` over `have a look`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  to := {have: ["take"], had: ["took", "taken"], has: ["takes"], having: ["taking"]}
+  e := x.seq(x.set("have", "had", "had", "has", "having"), x.ws(), x.phrase("a look"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    verb := text.to_lower(t.t)
+    alts := to[verb]
+    if is_undefined(alts) { return undefined }
+    said := []
+    for a in alts { said = append(said, "`" + a + " a look`") }
+    return {begin: t.b, end: t.e, fix: h.match_case(alts[0], t.t),
+      message: "American English prefers " + text.join(said, " or ") + " over `" + verb + " a look`."}
+  })

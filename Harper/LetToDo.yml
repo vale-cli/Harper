@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's LetToDo: an extra `to` after `let`, as in
+# `let me to do`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The word `to` should not be used with `let` in this way."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.set("let", "lets", "let's"), x.ws(),
+    x.any_of(
+      x.is("object_pronoun"),
+      x.set("anybody", "anyone", "everybody", "everyone", "nobody", "noone", "somebody", "someone"),
+      x.seq(x.set("any", "every", "no", "some"), x.ws(), x.set("body", "one"))),
+    x.ws(), x.word("to"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.toks[m.e-2].b, end: m.toks[m.e-1].e}
+  })

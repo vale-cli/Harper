@@ -46,6 +46,8 @@ type testCase struct {
 	check string
 	in    string
 	out   string
+	// cur is the example with the corrections of earlier rounds applied.
+	cur string
 	// allows marks a case that must not trigger the rule at all.
 	allows bool
 	line   int
@@ -96,8 +98,80 @@ func main() {
 		fatal(err)
 	}
 
+	// Harper applies a correction and lints again until nothing is left, so
+	// an example can need more than one round.
+	for round := 1; round < maxRounds && advance(cases, alerts); round++ {
+		if doc, err = write(work, stylesPath, *style, cases); err != nil {
+			fatal(err)
+		}
+		if alerts, err = lint(*bin, work, doc); err != nil {
+			fatal(err)
+		}
+	}
+
 	report(cases, alerts, *verbose, *limit)
 }
+
+// maxRounds caps how many times an example is corrected and linted again.
+const maxRounds = 4
+
+// advance applies a round's corrections to the examples it does not yet
+// settle, and reports whether any moved.
+func advance(cases []*testCase, alerts []alert) bool {
+	byLine := map[int][]alert{}
+	for _, a := range alerts {
+		byLine[a.Line] = append(byLine[a.Line], a)
+	}
+
+	moved := false
+	for _, c := range cases {
+		hits := forRule(byLine[c.line], c.rule, c.check)
+		if c.allows || len(hits) == 0 || settles(c, hits) {
+			continue
+		}
+		if got := apply(c.cur, hits, 0); got != c.cur {
+			c.cur = got
+			moved = true
+		}
+	}
+	return moved
+}
+
+// settles reports whether one of the corrections offered gives Harper's
+// output.
+func settles(c *testCase, hits []alert) bool {
+	most := maxParams(hits)
+	for opt := 0; opt < most; opt++ {
+		if apply(c.cur, hits, opt) == c.out {
+			return true
+		}
+	}
+
+	// Two findings on a line can each want a different one of their
+	// corrections; a few are few enough to try every pairing.
+	combos := 1
+	for range hits {
+		if combos *= most; combos > maxCombos {
+			return false
+		}
+	}
+	for n := 0; n < combos; n++ {
+		choose := func(i int) int {
+			pick := n
+			for ; i > 0; i-- {
+				pick /= most
+			}
+			return pick % most
+		}
+		if applyEach(c.cur, hits, choose) == c.out {
+			return true
+		}
+	}
+	return false
+}
+
+// maxCombos caps how many pairings of corrections are tried on one line.
+const maxCombos = 256
 
 // collect reads every rule that produced a Vale rule and returns its examples.
 //
@@ -176,8 +250,12 @@ func write(work, styles, style string, cases []*testCase) (string, error) {
 		c.in = strings.ReplaceAll(c.in, "\n", " ")
 		c.out = strings.ReplaceAll(c.out, "\n", " ")
 
+		if c.cur == "" {
+			c.cur = c.in
+		}
+
 		c.line = line
-		b.WriteString(c.in)
+		b.WriteString(c.cur)
 		b.WriteString("\n\n")
 		line += 2
 	}
@@ -218,6 +296,12 @@ func lint(bin, work, doc string) ([]alert, error) {
 // Spans are 1-based rune columns, so the work is done in runes; alerts are
 // applied right to left so that earlier spans stay valid.
 func apply(text string, alerts []alert, opt int) string {
+	return applyEach(text, alerts, func(int) int { return opt })
+}
+
+// applyEach is apply with a correction chosen for each alert, counted from
+// the right.
+func applyEach(text string, alerts []alert, choose func(i int) int) string {
 	sort.Slice(alerts, func(i, j int) bool {
 		return alerts[i].Span[0] > alerts[j].Span[0]
 	})
@@ -228,7 +312,7 @@ func apply(text string, alerts []alert, opt int) string {
 	// replacement into the middle of the other and produces a string neither
 	// rule proposed, so later overlaps are dropped.
 	last := len(runes) + 1
-	for _, a := range alerts {
+	for i, a := range alerts {
 		if a.Action.Name != "replace" || len(a.Action.Params) == 0 {
 			continue
 		}
@@ -242,7 +326,7 @@ func apply(text string, alerts []alert, opt int) string {
 
 		// A rule can offer several corrections and Harper's example shows one
 		// of them, not necessarily the first, so the caller sweeps the options.
-		pick := opt
+		pick := choose(i)
 		if pick >= len(a.Action.Params) {
 			pick = 0
 		}
@@ -284,17 +368,11 @@ func report(cases []*testCase, alerts []alert, verbose bool, limit int) {
 		default:
 			// Any offered correction that reproduces Harper's output counts:
 			// Vale presents them all, and the example names just one.
-			matched := false
-			for opt := 0; opt < maxParams(hits); opt++ {
-				if got = apply(c.in, hits, opt); got == c.out {
-					matched = true
-					break
-				}
-			}
-			if matched {
+			if settles(c, hits) {
 				pass++
 				continue
 			}
+			got = apply(c.cur, hits, 0)
 		}
 
 		fail++

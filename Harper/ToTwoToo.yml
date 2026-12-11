@@ -1,0 +1,167 @@
+---
+# Hand-written from Harper's ToTwoToo: `to` where `too` was meant, and
+# `too` where `to` was.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `too` here to mean ‘also’ or an excessive degree."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  is_to := func(t) { return t.k == "w" && text.to_lower(t.t) == "to" }
+  too_msg := "Use `too` here to mean ‘also’ or an excessive degree."
+  not_word := func(words) {
+    return func(t) { return !text.contains(words, "|" + text.to_lower(t.t) + "|") }
+  }
+  preceders := x.prepositional_preceder()
+  adj_not_verb := x.kind(func(t) {
+    return is.adjective(t) && !is.verb(t) && not_word("|standard|only|")(t)
+  })
+  no_quote_dash := "|`|\"|'|“|”|‘|’|-|–|—|"
+  no_quote := "|`|\"|'|“|”|‘|’|"
+  punct_but := func(marks) {
+    return x.kind(func(t) { return t.k == "p" && !text.contains(marks, "|" + t.t + "|") })
+  }
+  terminator := x.is("sentence_terminator")
+  e1 := h.ready(x.seq(x.opt(x.seq(x.any_word(), x.ws())), x.word("to"), x.ws(), adj_not_verb, x.ows(), x.opt(x.any_word()), x.ows(), x.opt(x.is("punctuation"))))
+  e2 := h.ready(x.seq(x.opt(x.seq(x.any_word(), x.ws())), x.word("to"), x.ws(), adj_not_verb, x.ows(), terminator))
+  e3 := h.ready(x.seq(x.word("to"), x.ws(), x.kind(func(t) { return is.adverb(t) && !is.determiner(t) && not_word("|as|only|")(t) }), x.ows(), x.any_of(punct_but(no_quote_dash), x.end())))
+  e4 := h.ready(x.seq(x.word("to"), x.ws(), x.kind(func(t) { return is.adjective(t) && is.verb(t) && !is.noun(t) && text.has_suffix(text.to_lower(t.t), "ed") }), terminator))
+  e5 := h.ready(x.seq(x.start(), x.word("to"), x.ows(), x.is("comma")))
+  e6 := h.ready(x.seq(x.word("to"), x.ws(), x.set("many", "much", "few"), x.any_of(punct_but(no_quote_dash), x.end())))
+  e7 := h.ready(x.seq(x.any_of(x.start(), x.seq(punct_but(no_quote), x.ows())), x.is("pronoun"), x.ws(), x.word("to"), x.any_of(punct_but(no_quote), x.end())))
+  e8 := h.ready(x.seq(x.is("comma"), x.ws(), x.word("to"), terminator))
+  e9 := h.ready(x.seq(x.word("too"), x.ws(), x.upos("NOUN", "PRON", "PROPN", "VERB", "DET")))
+script: |
+  toks := h.tokens(scope)
+  n := len(toks)
+
+  // The chunks and the sentences that hold a `to` or a `too`.
+  units := func(sentences) {
+    out := []
+    from := 0
+    for from < n {
+      to := from
+      found := false
+      for to < n && !(sentences ? h.ends(toks[to]) : h.chunk_ends(toks[to])) {
+        t := toks[to]
+        if t.k == "w" && (len(t.t) == 2 || len(t.t) == 3) {
+          lw := text.to_lower(t.t)
+          if lw == "to" || lw == "too" { found = true }
+        }
+        to++
+      }
+      if to < n { to++ }
+      if found { out = append(out, [from, to]) }
+      from = to
+    }
+    return out
+  }
+  chunks := units(false)
+  sentences := units(true)
+
+  found := []
+  // each runs an expression over the units as Harper's ExprLinter does.
+  each := func(e, ranges, fn) {
+    for r in ranges {
+      for m in h.matches(e, toks, r[0], r[1]) { fn(m[0], m[1]) }
+    }
+  }
+  add := func(t, value, message, priority) {
+    found = append(found, {begin: t.b, end: t.e, fix: h.match_case(value, t.t), message: message, priority: priority})
+  }
+  // first_to flags the first `to` of a match.
+  first_to := func(s, e) {
+    for i := s; i < e; i++ {
+      if is_to(toks[i]) {
+        add(toks[i], "too", too_msg, 127)
+        return
+      }
+    }
+  }
+  preceded := func(s, at) {
+    for i := at - 1; i >= s; i-- {
+      if !is.whitespace(toks[i]) { return !is_undefined(h.run(preceders, toks, i, i + 1, i)) }
+    }
+    return false
+  }
+
+  // An adjective that ends the clause.
+  each(e1, chunks, func(s, e) {
+    at := -1
+    for i := s; i < e && at < 0; i++ {
+      if is_to(toks[i]) { at = i }
+    }
+    if at < 0 { return }
+    idx := at + 1
+    for idx < e && is.whitespace(toks[idx]) { idx++ }
+    if idx >= e || !is.positive_adjective(toks[idx]) || is.preposition(toks[idx]) { return }
+    if preceded(s, at) { return }
+    j := idx + 1
+    for j < e && is.whitespace(toks[j]) { j++ }
+    if j < e && (toks[j].k != "p" || text.contains(no_quote_dash, "|" + toks[j].t + "|")) { return }
+    add(toks[at], "too", too_msg, 127)
+  })
+
+  // An adjective before the sentence's end.
+  each(e2,
+    chunks, func(s, e) {
+    at := -1
+    for i := s; i < e && at < 0; i++ {
+      if is_to(toks[i]) { at = i }
+    }
+    if at < 0 { return }
+    idx := at + 1
+    for idx < e && is.whitespace(toks[idx]) { idx++ }
+    if idx >= e || !is.positive_adjective(toks[idx]) || is.preposition(toks[idx]) { return }
+    if preceded(s, at) { return }
+    add(toks[at], "too", too_msg, 127)
+  })
+
+  // An adverb before a mark or the sentence's end.
+  each(e3, sentences, first_to)
+
+  // A word in -ed that is an adjective and a verb, before the sentence's end.
+  each(e4, chunks, first_to)
+
+  // `To,` at the start of a clause.
+  each(e5, chunks, first_to)
+
+  // `to many`, `to much`, `to few`.
+  each(e6, chunks, first_to)
+
+  // A pronoun and `to` that are a clause: `Me to!`
+  each(e7, chunks, first_to)
+
+  // `, to.` at a sentence's end, wherever its chunks fall.
+  each(e8, [[0, n]], func(s, e) {
+    add(toks[s+2], "too", "Use `too` when expressing similarity.", 63)
+  })
+
+  // `too` before what an infinitive or a preposition takes.
+  each(e9, chunks, func(s, e) {
+    if h.pos(toks, s + 2) == "VERB" && !is.verb_lemma(toks[s+2]) { return }
+    add(toks[s], "to", "Use the infinitive marker `to` here instead of the adverb `too`, which indicates excess degree.", 31)
+  })
+
+  // Of the findings on one word, Harper keeps the first of the lowest priority.
+  best := {}
+  for f in found {
+    k := string(f.begin)
+    if is_undefined(best[k]) || f.priority < best[k].priority { best[k] = f }
+  }
+  matches := []
+  for f in found {
+    if best[string(f.begin)] == f {
+      best[string(f.begin)] = undefined
+      matches = append(matches, {begin: f.begin, end: f.end, fix: f.fix, message: f.message})
+    }
+  }

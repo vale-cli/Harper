@@ -350,40 +350,12 @@ var noisyVariant = map[string]bool{
 // against the pinned Harper, so a release that enables one of these -- or
 // disables another -- fails there instead of drifting quietly.
 var defaultOff = map[string]bool{
-	// Harper never registers these two in its lint group: the Rust compiles and
-	// has tests, but nothing adds it to the set of linters that run, so Harper
-	// cannot report them however the config is set. Porting them produced
-	// findings with no counterpart by construction -- HopeYoure was 5 false
-	// positives that no amount of tuning could have paired.
+	// Harper never adds these three to its lint group: the Rust compiles and
+	// has tests, but nothing runs it, so Harper cannot report them however the
+	// config is set.
 	"HopeYoure":   true,
+	"ItWouldBe":   true,
 	"TakeSerious": true,
-
-	// These three reproduce none of Harper's findings and invent five between
-	// them, measured over the corpus. Unlike the two above they are registered
-	// and enabled in Harper -- the port simply cannot express them, and the
-	// generated approximations are wrong in every case they fire. Emitting a
-	// rule that is only ever a false positive is worse than not having it.
-	"ExpandWith":    true,
-	"OneAndTheSame": true,
-	"ThatWhich":     true,
-
-	// Rust builds this one out of four closures over the same head, and the
-	// chain keeps only the head: a verb, `I`, and a modal. What decides the
-	// match is the noun at the tail -- `it would be a shame` -- which the
-	// closure appends and the chain never sees. Harper reports nothing for it
-	// over the corpus; the head alone reported four.
-	"ItWouldBe": true,
-
-	// These five break even or worse: measured over the corpus they invent at
-	// least one finding for every one they reproduce -- ConvenientStore 10
-	// against 10, TillDate 3 against 2. 0.1.0 reports nothing Harper does not,
-	// and a rule that pays for each finding with a false positive cannot be
-	// narrowed into profit; there is nothing under it worth keeping.
-	"ConvenientStore":  true,
-	"LookingForwardTo": true,
-	"Nobody":           true,
-	"TheHowWhy":        true,
-	"TillDate":         true,
 
 	"AnalogAcousticBike":   true,
 	"AnotherThinkComing":   true,

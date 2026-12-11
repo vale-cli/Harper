@@ -1,0 +1,56 @@
+---
+# Hand-written from Harper's MoreAdjective: `more fast` where `faster` exists.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This is not an error, but an inflected form of this adjective also exists"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  positive := x.is("positive_adjective")
+  e := x.seq(x.set("more", "most"), x.ws(), positive, x.opt(x.any_of(
+    x.seq(x.ws(), x.word("than"), x.ws(), positive),
+    x.is("hyphen"))))
+  irregular := {
+    bad: ["worse", "worst"],
+    good: ["better", "best"],
+    far: ["further", "furthest"]
+  }
+  vowel := func(c) { return text.contains("aeiou", text.to_lower(c)) }
+  // inflected reports whether the dictionary has w as a comparative or a superlative.
+  inflected := func(w) {
+    entry := h.entry(w)
+    return !is_undefined(entry) && (entry.flags & (h.COMPARATIVE | h.SUPERLATIVE)) != 0
+  }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.e - m.s != 3 { return undefined }
+    comparative := text.to_lower(m.toks[m.s].t) == "more"
+    ending := comparative ? "er" : "est"
+    adj := m.toks[m.s+2].t
+    n := len(adj)
+    if n < 2 || adj == "human" { return undefined }
+    candidates := []
+    if !is_undefined(irregular[adj]) { candidates = [irregular[adj][comparative ? 0 : 1]] }
+    last := adj[n-1:]
+    tries := [adj + ending]
+    if vowel(adj[n-2:n-1]) && !vowel(last) { tries = append(tries, adj + last + ending) }
+    if last == "y" {
+      tries = append(tries, adj[:n-1] + "i" + ending)
+    } else if last == "e" {
+      tries = append(tries, adj[:n-1] + ending)
+    }
+    for w in tries {
+      if inflected(w) { candidates = append(candidates, w) }
+    }
+    if len(candidates) == 0 { return undefined }
+    return {begin: m.begin, end: m.end, fix: h.match_case(candidates[0], m.text)}
+  })

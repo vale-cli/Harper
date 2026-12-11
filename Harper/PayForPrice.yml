@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's PayForPrice: `pay for` a price, fee, or bill.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "You `pay for` things or services, but just `pay prices/fees`, etc with no preposition."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.set("pay", "paid", "pays", "paying"), x.ws(), x.word("for"), x.ws(),
+    x.opt(x.seq(x.is("determiner"), x.ws())),
+    x.but_not(
+      x.set("bill", "bills", "check", "checks", "cheque", "cheques", "charge",
+        "charges", "cost", "costs", "fee", "fees", "price", "prices"),
+      x.any_of(
+        x.seq(x.word("check"), x.ws_h(), x.set("in", "out")),
+        x.seq(x.word("price"), x.ws_h(), x.word("increase")))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.toks[m.s+2].b, end: m.toks[m.s+3].e}
+  })

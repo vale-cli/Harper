@@ -1,0 +1,31 @@
+---
+# Hand-written from Harper's HyphenateNumberDay: `4 day work week`, where the
+# compound adjective is `4-day`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use a hyphen in `X-day` when forming an adjectival compound."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.number(), x.ws(), x.word("day"),
+    x.longest(
+      x.seq(x.ws(), x.nominal_phrase()),
+      x.seq(x.punct("-"), x.is("adjective"), x.ws(), x.nominal_phrase())))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    number := m.toks[m.s].t
+    // Harper prints a hexadecimal number in capitals.
+    if text.has_prefix(number, "0x") { number = "0x" + text.to_upper(number[2:]) }
+    space := m.toks[m.s+1]
+    return {begin: space.b, end: space.e, fix: "-",
+      message: "Use a hyphen in `" + number + "-day` when forming an adjectival compound."}
+  })

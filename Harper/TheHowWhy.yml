@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's TheHowWhy: `the` before `how`, `why` and their
+# like.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Remove `the` before this word. In most contexts, the word alone is clearer."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(
+    x.seq(x.word("the"), x.ws(), x.word("how"), x.unless(x.seq(x.ws(), x.word("to")))),
+    x.seq(x.word("the"), x.ws(), x.word("who"), x.unless(x.seq(x.ws(), x.word("'s"), x.ws(), x.word("who")))),
+    x.seq(x.word("the"), x.ws(), x.word("why")),
+    x.seq(x.word("the"), x.ws(), x.word("when")),
+    x.seq(x.word("the"), x.ws(), x.word("what")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    w := m.toks[m.s+2].t
+    return {begin: m.toks[m.s].b, end: m.toks[m.s+1].e,
+      message: "Remove `the` before `" + w + "`. In most contexts, `" + w + "` alone is clearer."}
+  })

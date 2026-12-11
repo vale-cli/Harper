@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's ASomeTime: `a some time`, with a stray article.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Remove the indefinite article `a` before `some`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.words("a", "some"), x.ws(), x.any_of(x.word("time"), x.time_unit_plural()))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    b := m.toks[m.s].b
+    end := m.toks[m.s+2].e
+    return {begin: b, end: end, fix: h.match_case("some", scope[b:end])}
+  })

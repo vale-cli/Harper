@@ -1,0 +1,40 @@
+---
+# Hand-written from Harper's ViciousCycle: `vicious circle` and `viscous cycle`, for `vicious cycle`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Though this idiom originally used `circle`, `cycle` is preferred."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  not_viscous := x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "viscous" })
+  e := x.but_not(
+    x.seq(x.set("vicious", "virtuous", "viscous"), x.ws(), x.set("circle", "circles", "cycle", "cycles")),
+    x.seq(not_viscous, x.ws(), x.set("cycle", "cycles")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    adj := m.toks[m.s]
+    noun := m.toks[m.e-1]
+    bad_adj := text.to_lower(adj.t) == "viscous"
+    bad_noun := text.has_prefix(text.to_lower(noun.t), "circle")
+    plural := text.has_suffix(text.to_lower(noun.t), "s")
+    if bad_noun && !bad_adj {
+      return {begin: noun.b, end: noun.e, fix: h.match_case(plural ? "cycles" : "cycle", noun.t)}
+    }
+    if bad_noun {
+      return {begin: m.begin, end: m.end, fix: h.match_case(plural ? "vicious cycles" : "vicious cycle", m.text),
+        message: "The idiom uses the word `vicious`, not `viscous`, which describes thick liquids. And we prefer `cycle` over `circle`."}
+    }
+    if bad_adj {
+      return {begin: adj.b, end: adj.e, fix: h.match_case("vicious", adj.t),
+        message: "The idiom uses the word `vicious`, not `viscous`, which describes thick liquids."}
+    }
+    return undefined
+  })

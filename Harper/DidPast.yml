@@ -1,0 +1,59 @@
+---
+# Hand-written from Harper's DidPast: a past form after `did`, as in
+# `did went`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the base form of the verb with \"did\"."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  // Harper's curated irregular verbs: preterite to lemma.
+  irregular := "|arose=arise|awoke=awake|bore=bear|became=become|began=begin|bent=bend|bet=bet|bade=bid|bound=bind|bit=bite|bled=bleed|blew=blow|broke=break|bred=breed|brought=bring|built=build|burst=burst|bought=buy|caught=catch|chose=choose|came=come|cost=cost|cut=cut|dug=dig|dove=dive|did=do|drank=drink|drove=drive|ate=eat|fell=fall|fed=feed|felt=feel|fought=fight|found=find|flew=fly|forgot=forget|forwent=forgo|froze=freeze|got=get|gave=give|went=go|grew=grow|had=have|heard=hear|hit=hit|held=hold|hurt=hurt|input=input|kept=keep|knelt=kneel|knew=know|laid=lay|led=lead|left=leave|lent=lend|let=let|lay=lie|lit=light|lost=lose|made=make|meant=mean|met=meet|mistook=mistake|output=output|overtook=overtake|overthrew=overthrow|overwound=overwind|overwrote=overwrite|partook=partake|paid=pay|put=put|read=read|redid=redo|remade=remake|reread=reread|reset=reset|rode=ride|rang=ring|rose=rise|ran=run|saw=see|sold=sell|sent=send|set=set|sewed=sew|shook=shake|shed=shed|shone=shine|shod=shoe|shot=shoot|showed=show|shrank=shrink|shut=shut|sang=sing|sank=sink|sat=sit|slew=slay|slept=sleep|slid=slide|slit=slit|spoke=speak|spent=spend|spun=spin|spat=spit|split=split|spread=spread|sprang=spring|stood=stand|stole=steal|stuck=stick|stung=sting|stank=stink|strode=stride|struck=strike|strung=string|swore=swear|swept=sweep|swelled=swell|swam=swim|swung=swing|took=take|taught=teach|tore=tear|thought=think|threw=throw|trod=tread|undid=undo|woke=wake|wore=wear|wove=weave|wept=weep|wet=wet|won=win|wound=wind|wrote=write|"
+  e := x.seq(
+    x.longest(x.set("did", "didn't", "didnt"), x.phrase("did not")),
+    x.opt(x.seq(x.ws(), x.is("subject_pronoun"))),
+    x.ws(),
+    x.kind(func(t) {
+      return (h.is.verb_simple_past_form(t) || h.is.verb_past_form(t)) && !h.is.verb_lemma(t)
+    }))
+  is_lemma := func(w) {
+    d := h.entry(w)
+    return !is_undefined(d) && (d.flags & (h.VERB | h.LEMMA)) == (h.VERB | h.LEMMA)
+  }
+  vowel := func(c) { return text.contains("aeiou", c) }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    v := m.toks[m.e-1]
+    lw := text.to_lower(v.t)
+    n := len(lw)
+    fix := undefined
+    if n > 1 && lw[n-1:] == "d" {
+      if n > 2 && lw[n-2:n-1] == "e" {
+        stem := lw[:n-2]
+        k := len(stem)
+        if is_lemma(stem) {
+          fix = stem
+        } else if k > 1 && stem[k-1:] == "i" && is_lemma(stem[:k-1] + "y") {
+          fix = stem[:k-1] + "y"
+        } else if k > 1 && !vowel(stem[k-1:]) && is_lemma(stem[:k-1]) {
+          fix = stem[:k-1]
+        }
+      }
+      if is_undefined(fix) && is_lemma(lw[:n-1]) { fix = lw[:n-1] }
+    }
+    if is_undefined(fix) {
+      at := text.index(irregular, "|" + lw + "=")
+      if at < 0 { return undefined }
+      rest := irregular[at + n + 2:]
+      fix = rest[:text.index(rest, "|")]
+    }
+    return {begin: v.b, end: v.e, fix: h.match_case(fix, v.t)}
+  })

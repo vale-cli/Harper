@@ -1,26 +1,24 @@
 ---
-# Hand-written from Harper's Confident: `confidant` is a person you confide
-# in; the adjective is `confident`.
-#
-# The generated rule keyed on punctuation and missed "a confidant stride".
-#
-# Harper asks for a verb or a determiner before it, or the word `very`. A
-# determiner or possessive is what puts the word in an adjective slot; the
-# `very` branch is left out, since nothing in the corpus needs it.
+# Hand-written from Harper's Confident: `confidant` where the adjective
+# `confident` was meant.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: sequence
+extends: script
 message: "Use the adjective."
-level: warning
-ignorecase: true
-model: harper
-action:
-  name: replace
-  params:
-    - "confident"
-tokens:
-  - tag: 'VB[DGNPZ]?|DT|PRP\$'
-  - pattern: 'confidant'
-    target: true
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.any_of(x.kind(func(t) { return h.is.verb(t) || h.is.determiner(t) }), x.word("very")),
+    x.ws(), x.word("confidant"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: "confident"}
+  })

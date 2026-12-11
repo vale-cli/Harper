@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's ObsessPreposition: `obsess` with a preposition
+# other than `over`, or `with` after `obsessed`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "For `excessively preoccupied with` use `obsessed with`. For `paid close attention to details` use `obsessed over`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.set("obsess", "obsessed", "obsesses", "obsessing"), x.ws(), x.is("preposition"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    ed := text.has_suffix(text.to_lower(m.toks[m.s].t), "ed")
+    prep := m.toks[m.e-1]
+    lw := text.to_lower(prep.t)
+    if lw == "over" || (ed && lw == "with") { return undefined }
+    out := {begin: prep.b, end: prep.e, fix: h.match_case("over", prep.t)}
+    if !ed { out.message = "Use 'over' instead of '" + prep.t + "'." }
+    return out
+  })

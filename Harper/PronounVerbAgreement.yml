@@ -1,0 +1,97 @@
+---
+# Hand-written from Harper's PronounVerbAgreement: `I goes`, `he go`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The form of the verb must agree in grammatical number with the pronoun."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  non_modal_aux := "|do|don't|does|doesn't|have|has|haven't|hasn't|dont|doesnt|havent|hasnt|"
+  subjunctive := "|that|demanded|demanding|insisted|insisting|recommended|recommending|requested|requesting|suggested|suggesting|"
+  ditransitive := "|give|gave|given|gives|giving|lose|lost|loses|losing|"
+  irregular := [["don't", "doesn't"], ["have", "has"], ["haven't", "hasn't"]]
+  among := func(list, t) { return text.contains(list, "|" + text.to_lower(t.t) + "|") }
+  e := x.any_of(
+    x.seq(
+      x.kind(func(t) { return is.personal_pronoun(t) && is.subject_pronoun(t) && !is.third_person_singular_pronoun(t) }),
+      x.ws(), x.is("verb_third_person_singular_present_form")),
+    x.seq(
+      x.kind(func(t) {
+        return is.subject_pronoun(t) && !is.object_pronoun(t) && is.personal_pronoun(t) &&
+          is.third_person_singular_pronoun(t) && !is.plural_pronoun(t)
+      }),
+      x.ws(),
+      x.kind(func(t) {
+        return is.verb_lemma(t) && !is.verb_third_person_singular_present_form(t) &&
+          !is.verb_simple_past_form(t) && !is.adverb(t) && !is.conjunction(t) &&
+          (!is.auxiliary_verb(t) || among(non_modal_aux, t))
+      })),
+    x.words("it", "don't"))
+  has := func(w, bits) {
+    d := h.entry(w)
+    return !is_undefined(d) && (d.flags & bits) == bits
+  }
+  first := func(words, bits) {
+    for w in words {
+      if has(w, bits) { return w }
+    }
+    return undefined
+  }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    pron := m.toks[m.s]
+    verb := m.toks[m.e-1]
+    third := is.third_person_singular_pronoun(pron)
+    if m.s - m.lo >= 2 && is.whitespace(m.toks[m.s-1]) {
+      prev := m.toks[m.s-2]
+      if third {
+        if is.auxiliary_verb(prev) || among(subjunctive, prev) { return undefined }
+      } else if is.subject_pronoun(pron) {
+        if is.preposition(prev) && text.to_lower(prev.t) != "up" { return undefined }
+        if among(ditransitive, prev) && is.noun(verb) { return undefined }
+      }
+    }
+    v := verb.t
+    lv := text.to_lower(v)
+    n := len(v)
+    words := []
+    fix := undefined
+    if third {
+      words = [v + "s", v + "es"]
+      if text.has_suffix(v, "y") { words = append(words, v[:n-1] + "ies") }
+      for p in irregular {
+        if lv == p[0] {
+          words = append(words, p[1])
+          break
+        }
+      }
+      fix = first(words, h.THIRD)
+    } else {
+      if text.has_suffix(lv, "s") {
+        words = append(words, v[:n-1])
+        if text.has_suffix(lv, "es") {
+          words = append(words, v[:n-2])
+          if text.has_suffix(lv, "ies") { words = append(words, v[:n-3] + "y") }
+        }
+      }
+      for p in irregular {
+        if lv == p[1] {
+          words = append(words, p[0])
+          break
+        }
+      }
+      fix = first(words, h.VERB | h.LEMMA)
+    }
+    out := {begin: verb.b, end: verb.e}
+    if !is_undefined(fix) { out.fix = h.match_case(fix, v) }
+    return out
+  })

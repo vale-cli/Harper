@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's ToAdverb: `to` on both sides of an adverb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Remove the repeated `to` in this infinitive."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.word("to"), x.ws(),
+    x.any_of(x.upos("ADV"), x.set("just", "not")),
+    x.ws(), x.word("to"), x.ws(), x.is("verb"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    first := m.toks[m.s]
+    return {begin: first.b, end: m.toks[m.s+4].e, fix: scope[first.b:m.toks[m.s+2].e]}
+  })

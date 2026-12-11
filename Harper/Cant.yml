@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's Cant: `cant` where `can't` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`Cant` is secret language or jargon. If that's not what you mean you should use `can't` here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  cant := x.word("cant")
+  e := x.longest(
+    x.seq(x.kind(func(t) { return h.is.nominal(t) && text.to_lower(t.t) != "or" }), x.ws(), cant),
+    x.seq(cant, x.ws(), x.is("personal_pronoun")),
+    x.seq(cant, x.ws(), x.kind(func(t) { return h.is.verb_lemma(t) && !h.is.noun(t) })))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    found := undefined
+    for i := m.s; i < m.e; i++ {
+      if text.to_lower(m.toks[i].t) == "cant" {
+        if !is_undefined(found) { return undefined }
+        found = m.toks[i]
+      }
+    }
+    if is_undefined(found) { return undefined }
+    return {begin: found.b, end: found.e, fix: h.match_case("can't", found.t)}
+  })

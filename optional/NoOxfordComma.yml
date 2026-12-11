@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's NoOxfordComma: a comma before the `and`, `or` or
+# `nor` that ends a list.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Remove the Oxford comma here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.nominal_phrase(), x.punct(","), x.ws(), x.nominal_phrase(), x.punct(","), x.ws(),
+    x.set("and", "or", "nor"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true}, func(m) {
+    for i := m.e - 1; i >= m.s; i-- {
+      if h.is.comma(m.toks[i]) { return {begin: m.toks[i].b, end: m.toks[i].e} }
+    }
+    return undefined
+  })

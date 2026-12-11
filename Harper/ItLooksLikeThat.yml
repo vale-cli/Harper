@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's ItLooksLikeThat: `it looks like that` before a clause.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`that` is redundant and ungrammatical here"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.words("it", "looks", "like", "that"), x.ws(), x.kind(func(t) {
+    if is.subject_pronoun(t) || is.verb_progressive_form(t) { return true }
+    return !(is.verb_third_person_singular_present_form(t) || is.auxiliary_verb(t) ||
+      is.verb_simple_past_form(t) || is.noun(t) || is.oov(t))
+  }))
+  e = h.ready(e)
+script: |
+  // Harper's span is `that` and the space after it.
+  matches := h.lint(scope, e, {anchor: "(?i)looks"}, func(m) {
+    return {begin: m.toks[m.s+6].b, end: m.toks[m.s+7].e}
+  })

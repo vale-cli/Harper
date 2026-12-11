@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's ModalSeem: `seen` after a modal and before an
+# adjective, as in `may seen odd`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Swap `seen` for a linking verb when it follows a modal before an adjective."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  base := x.seq(x.modal(), x.ws(), x.word("seen"))
+  e := x.any_of(
+    x.seq(base, x.ws(), x.is("adjective")),
+    x.seq(base, x.ws(), x.is("adverb"), x.ws(), x.is("adjective")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: h.match_case("seem", t.t)}
+  })

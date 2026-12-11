@@ -1,24 +1,45 @@
 ---
-# Hand-written from Harper's PassionateAbout: you are passionate *about*
-# something.
-#
-# The generated rule was three swaps lifted from one test sentence -- including
-# a bare `of,` -> `about,` that had nothing to do with `passionate` at all, and
-# `(of which i am passionate about)` as a literal. 10 missed findings.
-#
-# The lookbehind puts the alert on `of` alone, which is Harper's span and the
-# only word that changes.
+# Hand-written from Harper's PassionateAbout: `passionate of`, where the
+# preposition is `about`.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
+extends: script
 message: "Use `about` instead of `of` with `passionate`"
 level: warning
-ignorecase: true
-matchcase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '(?<=\bpassionate\s)of\b': "about"
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  prep := x.is("preposition")
+  e := x.longest(
+    x.but_not(
+      x.seq(x.word("passionate"), x.ws(), prep),
+      x.seq(x.any(), x.any(), x.word("about"))),
+    x.but_not(
+      x.seq(prep, x.ws(), x.word("which"), x.ws(), x.is("subject_pronoun"), x.ws(),
+        x.inflection_of_be(), x.ws(), x.word("passionate"), x.opt(x.seq(x.ws(), prep))),
+      x.word("about")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    count := m.e - m.s
+    if count == 3 || count == 9 {
+      t := toks[count == 3 ? m.s + 2 : m.s]
+      return {begin: t.b, end: t.e, fix: h.match_case("about", t.t)}
+    }
+    if count != 11 { return undefined }
+    // `all of which I am passionate about` is as it should be.
+    if text.to_lower(toks[m.s].t) == "of" && text.to_lower(toks[m.e-1].t) == "about" &&
+      m.s - 2 >= m.lo && is.whitespace(toks[m.s-1]) {
+      before := text.to_lower(toks[m.s-2].t)
+      if before == "all" || before == "both" { return undefined }
+    }
+    rest := scope[toks[m.s+1].b:toks[m.s+8].e]
+    return {begin: m.begin, end: m.end, fix: h.match_case("about" + rest, m.text)}
+  })

@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's SaveToSafe: `save to` a verb where `safe to` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `safe to`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.any_of(x.inflection_of_be(), x.word("it")), x.ws(),
+    x.word("save"), x.ws(), x.word("to"), x.ws(), x.is("verb"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    verb := text.to_lower(m.toks[m.s+4].t)
+    return {begin: t.b, end: t.e, fix: "safe", message: "Did you mean `safe to " + verb + "`?"}
+  })

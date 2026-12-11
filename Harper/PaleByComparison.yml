@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's PaleByComparison: `is pale in comparison`, where
+# the idiom has `pale` as a verb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "In this idiom, the word `pale` is correctly a verb, not an adjective."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.inflection_of_be(), x.ws(), x.word("pale"), x.ws(), x.set("by", "in"), x.ws(), x.word("comparison"))
+  forms := {am: "pale", are: "pale", be: "pale", been: "paled", being: "paling", is: "pales", was: "paled", were: "paled"}
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    form := forms[text.to_lower(m.toks[m.s].t)]
+    if is_undefined(form) { return undefined }
+    b := m.toks[m.s].b
+    end := m.toks[m.s+2].e
+    return {begin: b, end: end, fix: h.match_case(form, scope[b:end])}
+  })

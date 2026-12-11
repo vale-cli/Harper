@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's UseEllipsisCharacter: three periods where the ellipsis character belongs.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the Unicode ellipsis character (…)."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "\\.\\.\\.") {
+    for t in toks {
+      if t.k == "p" && t.t == "..." {
+        matches = append(matches, {begin: t.b, end: t.e, fix: "…"})
+      }
+    }
+  }

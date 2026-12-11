@@ -1,0 +1,39 @@
+---
+# Hand-written from Harper's BeConcerned: `concern` after a form of `be`, where
+# `concerned` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the adjective 'concerned' instead of the noun 'concern'."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.but_not(
+    x.seq(
+      x.any_of(
+        x.seq(x.is("subject_pronoun"), x.ws(), x.set("am", "are", "is", "was", "were")),
+        x.set("i'm", "we're", "you're", "he's", "she's", "they're", "im", "theyre")),
+      x.ws(), x.word("concern")),
+    x.word("it"))
+  except := "|"
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.e < m.hi && h.is.hyphen(toks[m.e]) { return undefined }
+    if m.s - 2 >= m.lo && h.is.whitespace(toks[m.s-1]) && text.to_lower(toks[m.s-2].t) == "there" {
+      return undefined
+    }
+    if m.e + 1 < m.hi && h.is.whitespace(toks[m.e]) &&
+      text.contains(except, "|" + text.to_lower(toks[m.e+1].t) + "|") {
+      return undefined
+    }
+    w := toks[m.e-1]
+    return {begin: w.b, end: w.e, fix: h.match_case("concerned", w.t)}
+  })

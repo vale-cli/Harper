@@ -1,0 +1,37 @@
+---
+# Hand-written from Harper's ModalOf: `could of` for `could have`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `have` rather than `of` here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  modal_of := x.but_not(x.seq(x.modal(), x.ws(), x.word("of")), x.any_of(x.word("can"), x.exact("May")))
+  will_of := x.seq(x.set("the", "a"), x.ws(), x.word("will"), x.ws(), x.word("of"))
+  course := x.seq(x.ws(), x.word("course"))
+  might_of := x.seq(x.any_word(), x.ws(), x.word("might"), x.ws(), x.word("of"))
+  e := x.longest(x.seq(might_of, course), x.seq(modal_of, course), might_of, will_of, modal_of)
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    count := m.e - m.s
+    at := m.s
+    if count == 5 {
+      if m.toks[m.e-1].t != "of" { return undefined }
+      first := m.toks[m.s]
+      if is.adjective(first) || is.determiner(first) { return undefined }
+      at = m.s + 2
+    } else if count != 3 {
+      return undefined
+    }
+    b := m.toks[at].b
+    end := m.toks[at+2].e
+    return {begin: b, end: end, fix: h.match_case(m.toks[at].t + " have", scope[b:end])}
+  })

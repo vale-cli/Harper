@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's FarBeIt: `far be it for` and the like, for `far be it from`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`Far be it for` is a common error for `far be it from`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("far"), x.ws(), x.word("be"), x.ws(), x.word("it"), x.ws(),
+    x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "from" }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    if text.to_lower(t.t) == "for" { return {begin: t.b, end: t.e, fix: h.match_case("from", t.t)} }
+    return {begin: t.b, end: t.e, message: "The correct usage of the idiom is `far be it from` [someone] to [do something]. Try to rephrase the sentence."}
+  })

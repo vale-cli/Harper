@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's ThatThan: `bigger that` for `bigger than`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This looks like a comparison that should use `than` rather than `that`."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.kind(func(t) {
+      return h.is.comparative_adjective(t) && !text.contains("|better|later|number|", "|" + text.to_lower(t.t) + "|")
+    }),
+    x.ws(), x.word("that"), x.ws(),
+    x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "way" }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.e - m.s != 5 { return undefined }
+    that := m.toks[m.s+2]
+    return {begin: that.b, end: that.e, fix: h.match_case("than", that.t)}
+  })

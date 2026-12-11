@@ -1,25 +1,28 @@
 ---
 # Hand-written from Harper's MixedBag: `mixed bad` for `mixed bag`.
 #
-# What precedes it is what makes the phrase a noun phrase rather than a list
-# of adjectives -- Harper takes an adjective, an adverb, or the article `a`,
-# and `DT` covers the article here.
-#
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: sequence
-message: "Did you mean `mixed bag`?"
-level: warning
-ignorecase: true
-model: harper
-matchcase: true
-action:
-  name: replace
-  params:
-    - "bag"
-tokens:
-  - tag: 'JJ[RS]?|RB[RS]?|DT'
-  - pattern: 'mixed'
-  - pattern: 'bad'
-    target: true
+extends: script
+message: "Corrects the eggcorn `mixed bad` to `mixed bag`."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.kind(func(t) {
+      return h.is.adjective(t) || h.is.adverb(t) || (t.k == "w" && text.to_lower(t.t) == "a")
+    }),
+    x.ws(), x.word("mixed"), x.ws(), x.word("bad"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)mixed\\s+bad"}, func(m) {
+    // Harper wants `bad` only once in the match.
+    if text.to_lower(m.toks[m.s].t) == "bad" { return undefined }
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("bag", t.t)}
+  })

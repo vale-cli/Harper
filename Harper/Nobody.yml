@@ -1,0 +1,31 @@
+---
+# Hand-written from Harper's Nobody: `no body` before a verb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean the closed compound `nobody`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.words("no", "body"), x.ws(), x.is("verb"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    b := m.toks[m.s].b
+    end := m.toks[m.s+2].e
+    // Harper reads what follows from the text, not from its tokens.
+    rest := text.trim_left(scope[end:], " \t\n\r")
+    if text.has_prefix(rest, ",") { return undefined }
+    word := text.re_find("^[^\\s!-/:-@\\[-`{-~]*", rest, 1)
+    if !is_undefined(word) &&
+      text.contains("|is|was|were|be|been|being|", "|" + text.to_lower(word[0][0].text) + "|") {
+      return undefined
+    }
+    return {begin: b, end: end, fix: h.match_case("nobody", scope[b:end])}
+  })

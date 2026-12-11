@@ -1,0 +1,34 @@
+---
+# Hand-written from Harper's NominalWants: `he want`, `I wants`, `she wont`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `want`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.tok(func(toks, i) {
+      t := toks[i]
+      return is.pronoun(t) && h.pos(toks, i) == "PRON" &&
+        !text.contains("|that|me|us|him|her|it|them|who|", "|" + text.to_lower(t.t) + "|")
+    }),
+    x.ws(), x.set("wont", "wonts", "want", "wants"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    subject := m.toks[m.s]
+    t := m.toks[m.e-1]
+    // A pronoun of no person is taken for the third.
+    third := (h.flags(subject) & (h.FIRST | h.SECOND)) == 0
+    fix := third && !is.plural_nominal(subject) ? "wants" : "want"
+    if text.to_lower(t.t) == fix { return undefined }
+    return {begin: t.b, end: t.e, fix: h.match_case(fix, t.t), message: "Did you mean `" + fix + "`?"}
+  })

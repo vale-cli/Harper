@@ -1,0 +1,45 @@
+---
+# Hand-written from Harper's LessWorse: `less worse`, `least worst` and the
+# like, where `less bad` or `least bad` is standard.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The standard way to compare bad options is `less bad`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.set("less", "least"), x.ws_h(), x.set("worse", "worst"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    little := text.to_lower(m.toks[m.s].t)
+    hyphen := h.is.hyphen(m.toks[m.s+1])
+    bad := text.to_lower(m.toks[m.s+2].t)
+    fix := ""
+    msg := ""
+    if little == "least" && bad == "worst" {
+      if hyphen {
+        fix = "least worst"
+        msg = "`Least worst` (without the hyphen) is a common idiom, but `least bad` is the standard way to compare bad options."
+      } else {
+        fix = "least bad"
+        msg = "Though `least worst` is a common idiom, `least bad` is the standard way to compare bad options."
+      }
+    } else if little == "less" && bad == "worse" {
+      fix = "less bad"
+      msg = "The standard way to compare bad options is `less bad`."
+    } else if little == "less" {
+      fix = "less bad"
+      msg = "These words conflict with each other. Choose `less bad` or `least bad`."
+    } else {
+      fix = "least worst"
+      msg = "These words conflict with each other. Choose `less bad` or `least bad` for more standard English, or `least worst` for more idiomatic English."
+    }
+    return {begin: m.begin, end: m.end, fix: h.match_case(fix, m.text), message: msg}
+  })

@@ -1,0 +1,36 @@
+---
+# Hand-written from Harper's OpenTheLight: `open` a device, for turning it
+# on.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Are you accessing the device's internals or `turning` it `on`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  open := x.seq(x.set("open", "opens", "opened", "opening"), x.ws(), x.is("determiner"), x.ws(),
+    x.set("aircon", "cellphone", "fan", "handphone", "heater", "heating", "lamp", "light", "lights",
+      "radio", "telephone", "television", "TV"))
+  e := x.longest(open, x.seq(open, x.ws(), x.is("noun")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.e - m.s == 7 && (!is.plural_noun(m.toks[m.e-3]) || !is.noun(m.toks[m.e-1])) { return undefined }
+    verb := m.toks[m.s]
+    n := len(verb.t)
+    turn := "turn on"
+    if verb.t[n-3:] == "ing" {
+      turn = "turning on"
+    } else if verb.t[n-2:] == "ed" {
+      turn = "turned on"
+    } else if verb.t[n-1:] == "s" {
+      turn = "turns on"
+    }
+    return {begin: verb.b, end: verb.e, fix: h.match_case(turn, m.text)}
+  })

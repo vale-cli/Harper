@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's CompoundSubjectI: `my brother and me went`
+# for `my brother and I went`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `I` when this pronoun is part of a compound subject."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.start(),
+    x.opt(x.seq(x.is("quote"), x.opt(x.ws()))),
+    x.opt(x.seq(x.is("punctuation"), x.opt(x.ws()))),
+    x.set("my", "your", "her", "his", "their", "our"), x.ws(),
+    x.is("nominal"), x.ws(), x.word("and"), x.ws(), x.word("me"), x.ws(),
+    x.kind(func(t) { return is.verb(t) || is.auxiliary_verb(t) }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    for i := m.s; i < m.e; i++ {
+      t := m.toks[i]
+      if t.k == "w" && text.to_lower(t.t) == "me" { return {begin: t.b, end: t.e, fix: "I"} }
+    }
+    return undefined
+  })

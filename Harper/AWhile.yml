@@ -1,30 +1,28 @@
 ---
-# Hand-written from Harper's AWhile: `awhile` is the adverb, `a while` the noun
-# phrase.
-#
-# Harper only asks for `a while` when what precedes `awhile` is not a verb --
-# after one, the adverb is correct, and "after thinking awhile" is right as it
-# stands. The generated rule was a bare swap with no context at all, so it
-# fired on every `awhile` in the corpus.
-#
-# Harper's other direction, a verb followed by `a while`, is not ported here;
-# the generated rule never had it either. That is a recall gap, not a precision
-# one.
+# Hand-written from Harper's AWhile: `awhile` after a verb, `a while`
+# everywhere else.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: sequence
-message: "Did you mean `a while`?"
-level: warning
-ignorecase: true
-model: harper
-action:
-  name: replace
-  params:
-    - "a while"
-tokens:
-  - tag: 'VB[DGNPZ]?'
-    negate: true
-  - pattern: 'awhile'
-    target: true
+extends: script
+message: "When not used after a verb, spell this duration as `a while`."
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(
+    x.seq(x.upos("VERB"), x.ws(), x.word("a"), x.ws(), x.word("while")),
+    x.seq(x.unless(x.upos("VERB")), x.ws(), x.word("awhile")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    b := m.toks[m.s+2].b
+    if m.e - m.s == 5 {
+      return {begin: b, end: m.end, fix: h.match_case("awhile", scope[b:m.end]),
+        message: "Use the single word `awhile` when it follows a verb."}
+    }
+    return {begin: b, end: m.end, fix: h.match_case("a while", scope[b:m.end])}
+  })

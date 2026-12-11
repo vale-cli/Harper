@@ -1,0 +1,50 @@
+---
+# Hand-written from Harper's OneOfTheSingular: `one of the` before a
+# singular noun.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The construction `one of the ...` should use a plural noun."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  member := x.kind(func(t) {
+    return (is.non_possessive_noun(t) || is.adjective(t)) && !is.preposition(t) && !is.pronoun(t) &&
+      !text.contains("|ah|few|first|said|uh|", "|" + text.to_lower(t.t) + "|")
+  })
+  e := x.seq(x.words("one", "of", "the"), x.ws(),
+    x.seq(x.opt(x.seq(x.spaced(x.is("adverb")), x.ws())), x.spaced(member)))
+  plural := func(w) {
+    d := h.entry(w)
+    return !is_undefined(d) && (d.flags & (h.NOUN | h.PLURAL)) == (h.NOUN | h.PLURAL)
+  }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    noun := m.toks[m.e-1]
+    if !is.singular_noun(noun) || is.verb_progressive_form(noun) { return undefined }
+    for i := m.s; i < m.e; i++ {
+      if is.plural_noun(m.toks[i]) && !is.singular_noun(m.toks[i]) { return undefined }
+    }
+    if m.e < m.hi && (is.hyphen(m.toks[m.e]) || is.comma(m.toks[m.e])) { return undefined }
+    w := noun.t
+    lw := text.to_lower(w)
+    forms := [w + "s", w + "es"]
+    if text.has_suffix(lw, "y") { forms = append(forms, w[:len(w)-1] + "ies") }
+    if text.has_suffix(lw, "fe") { forms = append(forms, w[:len(w)-2] + "ves") }
+    out := {begin: noun.b, end: noun.e}
+    for f in forms {
+      if plural(f) {
+        out.fix = h.match_case(f, w)
+        break
+      }
+    }
+    return out
+  })

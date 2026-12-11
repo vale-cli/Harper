@@ -1,0 +1,51 @@
+---
+# Hand-written from Harper's PronounInflectionBe: a form of `be` that does
+# not agree with its pronoun, as in `he are` or `they is`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Make the verb agree with its subject."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  any := x.any()
+  mod := x.opt(x.seq(x.ws(), x.upos("ADJ", "ADV")))
+  either := func(a, b) { return x.kind(func(t) { return a(t) || b(t) }) }
+  third_sing := x.is("third_person_singular_pronoun")
+  third_plur := x.is("third_person_plural_pronoun")
+
+  // Each pattern and the form it asks for, in Harper's order.
+  rows := [
+    [x.seq(third_sing, mod, x.ws(), x.word("are"), any, x.unless(x.nominal_phrase())), "is"],
+    [x.seq(x.start(), third_sing, mod, x.ws(), x.word("are"), any, any), "is"],
+    [x.seq(third_sing, mod, x.ws(), x.word("aren't"), any, any), "isn't"],
+    // Harper asks its chunker whether the word before is in a noun phrase;
+    // a pronoun is taken to be.
+    [x.seq(x.is("pronoun"), x.ws(), third_plur, mod, x.ws(), x.word("is"), any, any), "are"],
+    [x.seq(x.start(), third_plur, mod, x.ws(), x.word("is"), any, any), "are"],
+    [x.seq(third_plur, mod, x.ws(), x.word("isn't"), any, any), "aren't"],
+    [x.seq(x.is("first_person_plural_pronoun"), mod, x.ws(), x.word("was"), any, any), "were"],
+    [x.seq(x.start(), either(h.is.third_person_plural_pronoun, h.is.second_person_pronoun),
+      mod, x.ws(), x.word("was"), any, any), "were"],
+    [x.seq(x.start(), either(h.is.first_person_singular_pronoun, h.is.third_person_singular_pronoun),
+      mod, x.ws(), x.word("were"), any, any), "was"]
+  ]
+  keys := []
+  for r in rows { keys = append(keys, r[0]) }
+  e := x.all(x.any_of(keys...), x.upos("PRON"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)\\b(?:are|aren['’]t|is|isn['’]t|was|were)\\b"}, func(m) {
+    t := m.toks[m.e-3]
+    for r in rows {
+      if !is_undefined(h.run(r[0], m.toks, m.s, m.e, m.s)) {
+        return {begin: t.b, end: t.e, fix: h.match_case(r[1], t.t)}
+      }
+    }
+    return undefined
+  })

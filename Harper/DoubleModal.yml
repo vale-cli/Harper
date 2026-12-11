@@ -1,0 +1,20 @@
+---
+# Hand-written from Harper's DoubleModal: two modal verbs in a row.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Two modal verbs in a row are rarely grammatical; remove one."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.modal(), x.ws(), x.modal())
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: m.toks[m.s].t}
+  })

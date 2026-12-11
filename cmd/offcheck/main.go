@@ -32,22 +32,7 @@ var refPattern = regexp.MustCompile(`^[\w./@-]+$`)
 // its lint group. They cannot be read out of the config -- an unregistered
 // linter has no config entry -- so they are listed here and expected to be in
 // the port's defaultOff for the same reason the config defaults are.
-var unregistered = []string{"HopeYoure", "TakeSerious"}
-
-// withheld names linters Harper does run, but which the port declines to emit:
-// some because the ported approximation is only ever a false positive, the rest
-// because they invent at least one finding for every one they reproduce. Either
-// way they are skipped for a different reason than the rest of defaultOff, so
-// they are excluded from the comparison rather than expected to appear in
-// Harper's config as disabled.
-var withheld = map[string]bool{
-	"ExpandWith": true, "OneAndTheSame": true, "ThatWhich": true,
-
-	"ConvenientStore": true, "LookingForwardTo": true, "Nobody": true,
-	"TheHowWhy": true, "TillDate": true,
-
-	"ItWouldBe": true,
-}
+var unregistered = []string{"HopeYoure", "ItWouldBe", "TakeSerious"}
 
 func main() {
 	cli := flag.String("harper", "harper-cli", "harper-cli binary")
@@ -72,7 +57,7 @@ func main() {
 	}
 
 	theirs := disabled(cfg)
-	// Two entries in defaultOff are not config defaults at all: they name
+	// Three entries in defaultOff are not config defaults at all: they name
 	// linters Harper never registers, so they will never appear here. They are
 	// checked separately, against the lint group.
 	theirs = append(theirs, unregistered...)
@@ -83,7 +68,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "offcheck: %v\n", err)
 		os.Exit(1)
 	}
-	ours = slices.DeleteFunc(ours, func(n string) bool { return withheld[n] })
 	slices.Sort(ours)
 
 	if slices.Equal(ours, theirs) {

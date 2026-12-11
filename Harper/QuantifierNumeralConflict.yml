@@ -1,0 +1,55 @@
+---
+# Hand-written from Harper's QuantifierNumeralConflict: a quantifier before a number, as in `some three`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This quantifier should not be used before a number."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  tens := x.set("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+  units := x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+  spelled := x.longest(
+    x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+      "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+      "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+      "eighty", "ninety", "zero"),
+    x.seq(tens, x.any_of(x.is("hyphen"), x.ws()), units))
+  e := x.all(
+    x.seq(x.is("quantifier"), x.ws(), x.longest(spelled, x.is("cardinal_number"))),
+    x.unless(x.any_of(
+      x.set("all", "any", "every", "no"),
+      x.seq(x.set("each", "some"), x.ws(), x.word("one")))))
+  np := x.nominal_phrase()
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.e < m.hi && is.hyphen(toks[m.e]) { return undefined }
+    q := toks[m.s]
+    quant := text.to_lower(q.t)
+    if quant == "least" || quant == "most" {
+      if m.s - m.lo >= 2 && is.whitespace(toks[m.s-1]) && toks[m.s-2].k == "w" &&
+        text.to_lower(toks[m.s-2].t) == "at" {
+        return undefined
+      }
+    } else if quant == "each" {
+      return {begin: q.b, end: q.e, fix: h.match_case("every", q.t),
+        message: "Use 'every' instead of 'each' before a number."}
+    } else if quant == "both" {
+      // `both three and four`.
+      r := h.run(np, toks, m.e, m.hi, m.e + 1)
+      if !is_undefined(r) && r[1] + 1 < m.hi && is.whitespace(toks[r[1]]) &&
+        is.conjunction(toks[r[1]+1]) && text.to_lower(toks[r[1]+1].t) == "and" {
+        return undefined
+      }
+    }
+    return {begin: m.begin, end: m.end, message: "The word '" + q.t + "' should not be used before a number."}
+  })

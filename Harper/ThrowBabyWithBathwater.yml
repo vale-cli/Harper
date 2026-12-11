@@ -1,0 +1,39 @@
+---
+# Hand-written from Harper's ThrowBabyWithBathwater: variants of `throw the
+# baby out with the bathwater` that drop `out` or say `away`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This idiom requires `throw out` rathern than just `throw`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  baby := x.seq(x.words("the", "baby"), x.ws())
+  away := x.seq(x.word("away"), x.ws())
+  e := x.seq(
+    x.set("throw", "threw", "thrown", "throwing", "throws", "through"),
+    x.ws(),
+    x.any_of(baby, x.seq(away, baby), x.seq(baby, away)),
+    x.words("with", "the"),
+    x.ws(),
+    x.any_of(x.word("bathwater"), x.words("bath", "water")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    for i in [2, 6] {
+      t := m.toks[m.s+i]
+      if text.to_lower(t.t) == "away" {
+        return {begin: t.b, end: t.e, fix: h.match_case("out", t.t),
+          message: "This idiom uses `throw out` rather than `throw away`."}
+      }
+    }
+    b := m.toks[m.s+2].b
+    end := m.toks[m.s+4].e
+    return {begin: b, end: end, fix: h.match_case("out " + scope[b:end], scope[b:end])}
+  })

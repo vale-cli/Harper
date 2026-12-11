@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's ArriveTo: `arrive to` a destination.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "If the noun is a destination, use 'at' or 'in' instead of 'to'."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  any := x.any()
+  e := x.but_not(
+    x.seq(x.set("arrive", "arrived", "arrives", "arriving"), x.ws(), x.word("to")),
+    x.seq(any, any, any, any, x.is("verb_lemma")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    to := m.toks[m.s+2]
+    return {begin: to.b, end: to.e, fix: h.match_case("at", to.t)}
+  })

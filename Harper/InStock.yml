@@ -1,0 +1,40 @@
+---
+# Hand-written from Harper's InStock: `on stock` for `in stock`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct usage is `in stock` not `on stock`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.any_of(
+      x.inflection_of_be(),
+      x.seq(x.set("have", "had", "has", "having"),
+        x.opt(x.seq(x.ws(), x.set("it", "one", "some", "them", "inventory")))),
+      x.word("back")),
+    x.ws(), x.words("on", "stock"),
+    x.any_of(
+      x.end(),
+      x.seq(x.ws(), x.kind(func(t) { return h.is.conjunction(t) || h.is.preposition(t) }))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    // Harper wants exactly one `on` in the match.
+    on := undefined
+    count := 0
+    for i := m.s; i < m.e; i++ {
+      if text.to_lower(m.toks[i].t) == "on" {
+        on = m.toks[i]
+        count++
+      }
+    }
+    if count != 1 { return undefined }
+    return {begin: on.b, end: on.e, fix: h.match_case("in", on.t)}
+  })

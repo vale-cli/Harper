@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's EverEvery: `every` where `ever` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Is this `every` a typo that should be `ever`?"
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.but_not(
+    x.seq(
+      x.any_of(
+        x.set("are", "aren't", "arent", "did", "didn't", "didnt", "do", "does", "doesn't",
+          "doesnt", "dont", "don't", "had", "hadn't", "hadnt", "has", "hasn't", "hasnt",
+          "have", "haven't", "havent", "is", "isn't", "isnt", "was", "wasn't", "wasnt",
+          "were", "weren't", "werent"),
+        x.modal_with_errors()),
+      x.ws(), x.is("subject_pronoun"), x.ws(), x.word("every")),
+    x.seq(x.any(), x.any(), x.word("it")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+4]
+    return {begin: t.b, end: t.e, fix: h.match_case("ever", t.t)}
+  })

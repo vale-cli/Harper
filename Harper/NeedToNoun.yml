@@ -1,0 +1,38 @@
+---
+# Hand-written from Harper's NeedToNoun: `need to` followed by a noun, where
+# the infinitive is usually missing.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`need to` should be followed by a verb, not a noun or pronoun."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  any := x.any()
+  postfix := x.longest(
+    x.kind(func(t) {
+      return is.adverb(t) || is.determiner(t) || (t.k == "x" && is_undefined(t.like)) || is.pronoun(t)
+    }),
+    x.set("about", "into", "it"))
+  a := x.seq(
+    x.kind(func(t) { return is.nominal(t) && !is.likely_homograph(t) }),
+    x.ws(), x.unless(postfix))
+  b := x.kind(func(t) { return is.nominal(t) && !is.verb(t) && !is.likely_homograph(t) })
+  e := x.but_not(
+    x.seq(x.derived("need"), x.ws(), x.word("to"), x.ws(), x.any_of(a, b)),
+    x.seq(any, any, any, any, x.set("be", "match")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    to := m.toks[m.s+2]
+    return {
+      begin: to.b, end: to.e, fix: "the",
+      message: "`need to` should be followed by a verb, not a noun or pronoun like `" + m.toks[m.s+4].t + "`."
+    }
+  })

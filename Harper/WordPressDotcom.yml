@@ -1,0 +1,23 @@
+---
+# Hand-written from Harper's WordPressDotcom: `WordPress.com` in any other capitalization.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The WordPress hosting provider should be stylized as `WordPress.com`"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)wordpress\\.com") {
+    for t in toks {
+      if t.k == "x" && t.t != "WordPress.com" && text.to_lower(t.t) == "wordpress.com" {
+        matches = append(matches, {begin: t.b, end: t.e, fix: "WordPress.com"})
+      }
+    }
+  }

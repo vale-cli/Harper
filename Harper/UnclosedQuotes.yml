@@ -1,0 +1,64 @@
+---
+# Hand-written from Harper's UnclosedQuotes: a quotation mark with no
+# partner in its paragraph.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This quote has no termination."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+
+  // pair matches the quotes of one paragraph as Harper does: each opening
+  // quote, last first, takes the next quote if that one is still free.
+  pair := func(pg) {
+    quotes := []
+    open := []
+    seen_word := false
+    for i, t in pg {
+      if h.is.quote(t) {
+        quotes = append(quotes, i)
+        pv := i > 0 ? pg[i-1] : undefined
+        if i == 0 || !seen_word || h.is.whitespace(pv) ||
+          (pv.k == "p" && text.contains("<([{—–'’‘", pv.t)) {
+          open = append(open, i)
+        }
+      }
+      if h.is.word_like(t) { seen_word = true }
+    }
+    twin := {}
+    for k := len(open) - 1; k >= 0; k-- {
+      o := open[k]
+      c := -1
+      for q in quotes {
+        if q > o { c = q; break }
+      }
+      if c < 0 || !is_undefined(twin[string(c)]) { continue }
+      twin[string(o)] = c
+      twin[string(c)] = o
+    }
+    for q in quotes {
+      if is_undefined(twin[string(q)]) {
+        matches = append(matches, {begin: pg[q].b, end: pg[q].e})
+      }
+    }
+  }
+
+  for toks in h.paragraphs(scope, "[\"“”]") {
+    // A paragraph break opens the paragraph after it.
+    from := 0
+    for i, t in toks {
+      if t.k == "b" && i > from {
+        pair(toks[from:i])
+        from = i
+      }
+    }
+    pair(toks[from:])
+  }

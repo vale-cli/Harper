@@ -1,28 +1,31 @@
 ---
-# Hand-written from Harper's NoLongerPronoun: the pronoun comes first.
-#
-# Harper reorders the two, which a `sequence` cannot do, so each subject
-# pronoun gets its own swap.
-#
-# `I` is left out. "It is no longer I who live" is the emphatic construction
-# and correct as it stands, and Harper leaves it alone; none of the findings
-# in the corpus needs it.
+# Hand-written from Harper's NoLongerPronoun: `no longer` before a subject
+# pronoun, which belongs after it.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
-message: "Put the subject before `no longer`."
-level: warning
-ignorecase: true
-matchcase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '\bno\s+longer\s+you\b': "you no longer"
-  '\bno\s+longer\s+we\b': "we no longer"
-  '\bno\s+longer\s+they\b': "they no longer"
-  '\bno\s+longer\s+he\b': "he no longer"
-  '\bno\s+longer\s+she\b': "she no longer"
-  '\bno\s+longer\s+it\b': "it no longer"
+extends: script
+message: "Consider moving the pronoun to before `no longer`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.words("no", "longer"), x.ws(), x.is("subject_pronoun"),
+    x.opt(x.seq(x.ws(), x.set("am", "are", "is"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    // `no longer I who ...` is emphatic and stands.
+    if m.e + 1 < m.hi && h.is.whitespace(toks[m.e]) && toks[m.e+1].k == "w" &&
+      text.contains("|that|which|who|whom|whose|", "|" + text.to_lower(toks[m.e+1].t) + "|") {
+      return undefined
+    }
+    fix := scope[toks[m.s+4].b:m.end] + toks[m.s+3].t + scope[m.begin:toks[m.s+2].e]
+    return {begin: m.begin, end: m.end, fix: fix}
+  })

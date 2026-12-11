@@ -1,0 +1,40 @@
+---
+# Hand-written from Harper's TakeMedicine: `eat` with a medicine, where
+# `take` or `swallow` is the verb.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use a verb like `take` or `swallow` with medicine instead of `eat`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  eat := x.any_of(x.derived("eat"), x.derived("eats"), x.derived("ate"), x.derived("eating"), x.derived("eaten"))
+  medication := x.any_of(x.derived("antibiotic"), x.derived("medicine"), x.derived("medication"),
+    x.derived("pill"), x.derived("tablet"), x.derived("aspirin"), x.derived("paracetamol"))
+  modifiers := x.seq(
+    x.any_of(x.is("determiner"), x.is("possessive_determiner"), x.is("quantifier")),
+    x.ws())
+  adjectives := x.seq(x.one_or_more(x.is("adjective")), x.ws())
+  e := x.seq(eat, x.ws(), x.opt(modifiers), x.opt(adjectives), medication)
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    verb := m.toks[m.s]
+    fix := "take"
+    if is.verb_progressive_form(verb) {
+      fix = "taking"
+    } else if is.verb_third_person_singular_present_form(verb) {
+      fix = "takes"
+    } else if is.verb_past_participle_form(verb) && !is.verb_simple_past_form(verb) {
+      fix = "taken"
+    } else if is.verb_simple_past_form(verb) {
+      fix = "took"
+    }
+    return {begin: verb.b, end: verb.e, fix: h.match_case(fix, verb.t)}
+  })

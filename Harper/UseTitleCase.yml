@@ -1,0 +1,101 @@
+---
+# Hand-written from Harper's UseTitleCase: a heading that is not in title
+# case, as the Chicago Manual of Style has it.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Try to use title case in headings."
+level: suggestion
+scope: heading
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is := h.is
+
+  alphabetic := func(c) { return text.to_lower(c) != text.to_upper(c) }
+  runes := func(s) {
+    out := []
+    for c in s { out = append(out, string(c)) }
+    return out
+  }
+  has_alpha := func(s) {
+    for c in s {
+      if alphabetic(string(c)) { return true }
+    }
+    return false
+  }
+  small := "|and|but|for|or|nor|as|a|an|the|"
+  capitalized := func(t) {
+    if t.k != "w" || is.oov(t) { return true }
+    lw := text.to_lower(t.t)
+    if lw == "all" { return true }
+    if is.preposition(t) && len(runes(t.t)) <= 4 { return false }
+    return !text.contains(small, "|" + lw + "|")
+  }
+script: |
+  toks := h.tokens(scope)
+  n := len(toks)
+  // `am` or `pm` after a number, as in `9:05am`, stays as written.
+  time_suffix := func(i) {
+    lw := text.to_lower(toks[i].t)
+    if toks[i].k != "w" || (lw != "am" && lw != "pm") { return false }
+    for j := i - 1; j >= 0; j-- {
+      p := toks[j]
+      if p.k == "w" { return false }
+      if p.k == "n" { return true }
+      if p.k == "s" || (p.k == "p" && p.t == ":") { continue }
+      break
+    }
+    return false
+  }
+
+  last_word := -1
+  for i := n - 1; i >= 0 && last_word < 0; i-- {
+    if is.word_like(toks[i]) { last_word = i }
+  }
+  matches := []
+  out := ""
+  at := n > 0 ? toks[0].b : 0
+  seen_alpha := false
+  prev_word := 0
+  for i := 0; i < n; i++ {
+    t := toks[i]
+    if !is.word_like(t) { continue }
+    alpha := has_alpha(t.t)
+    if time_suffix(i) {
+      seen_alpha = seen_alpha || alpha
+      continue
+    }
+    w := runes(t.t)
+    if t.k == "w" && is.proper_noun(t) {
+      // A proper noun is spelled as the dictionary spells it.
+      for j, c in runes(h.entry(t.t).spelling) {
+        if j < len(w) && alphabetic(c) { w[j] = c }
+      }
+    }
+    after_colon := false
+    for j := prev_word; j < i; j++ {
+      if toks[j].k == "p" && toks[j].t == ":" { after_colon = true }
+    }
+    if after_colon || capitalized(t) || (alpha && !seen_alpha) || i == last_word {
+      if len(w[0]) == 1 { w[0] = text.to_upper(w[0]) }
+    } else {
+      for j, c in w {
+        if len(c) == 1 { w[j] = text.to_lower(c) }
+      }
+    }
+    out += scope[at:t.b] + text.join(w, "")
+    at = t.e
+    if alpha { seen_alpha = true }
+    prev_word = i
+  }
+  if n > 0 {
+    end := toks[n-1].e
+    out += scope[at:end]
+    if out != scope[toks[0].b:end] {
+      matches = [{begin: toks[0].b, end: end, fix: out}]
+    }
+  }

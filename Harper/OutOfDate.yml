@@ -1,0 +1,20 @@
+---
+# Hand-written from Harper's OutOfDate: `out of date` short of its hyphens.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean the compound adjective?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(x.phrase("out of date"), x.phrase("out-of date"), x.phrase("out of-date"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: h.match_case("out-of-date", m.text)}
+  })

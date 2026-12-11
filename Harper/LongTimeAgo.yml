@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's LongTimeAgo: `long time ago` without its `a`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct phrase is `a long time ago`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  not_a := x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "a" })
+  e := x.seq(x.any_of(x.start(), x.seq(not_a, x.ws())),
+    x.word("long"), x.ws(), x.word("time"), x.ws(), x.word("ago"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    count := m.e - m.s
+    if count != 5 && count != 7 { return undefined }
+    b := m.toks[m.e-5].b
+    return {begin: b, end: m.end, fix: h.match_case("a long time ago", scope[b:m.end])}
+  })

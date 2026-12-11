@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's Catch22: `cache 22` and `cash 22`, where the idiom is
+# `catch-22`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This idiom uses 'catch' instead of 'cache' or 'cash'."
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.set("cache", "cash"),
+    x.any_of(
+      x.seq(x.ws_h(), x.kind(func(t) { return t.k == "n" && t.t == "22" })),
+      x.seq(x.ws(), x.word("twenty"), x.ws_h(), x.word("two"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    return {begin: t.b, end: t.e, fix: h.match_case("catch", t.t)}
+  })

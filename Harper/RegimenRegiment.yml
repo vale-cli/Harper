@@ -1,0 +1,47 @@
+---
+# Hand-written from Harper's RegimenRegiment: `regiment` (a military unit)
+# where `regimen` (a routine) was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `regimen` (a routine)? A `regiment` is a military unit."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  regiment := x.set("regiment", "regiments")
+  e := x.but_not(
+    x.any_of(
+      x.seq(
+        x.set("antibiotic", "antiphlogistic", "chemo", "chemotherapeutic", "chemotherapy",
+          "conditioning", "dosage", "dose", "dosing", "drug", "metastatic", "patient's",
+          "patients", "therapeutic", "treating", "treatment"),
+        x.ws(), regiment),
+      x.seq(regiment, x.ws(), x.word("with"), x.ws(), x.set("autologous", "hepatitis"))),
+    x.any_of(
+      x.seq(x.set("artillery", "cavalry", "engineering", "infantry", "parachute"), x.ws(), regiment),
+      x.seq(regiment, x.ws(), x.word("for"), x.ws(), x.set("duty", "foreign", "service"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    only := undefined
+    for i := m.s; i < m.e; i++ {
+      w := text.to_lower(m.toks[i].t)
+      if w == "regiment" || w == "regiments" {
+        if !is_undefined(only) { return undefined }
+        only = m.toks[i]
+      }
+    }
+    if is_undefined(only) { return undefined }
+    w := only.t
+    n := len(w)
+    last := w[n-1:]
+    fix := w[:n-1]
+    if last == "s" || last == "S" { fix = w[:n-2] + last }
+    return {begin: only.b, end: only.e, fix: fix}
+  })

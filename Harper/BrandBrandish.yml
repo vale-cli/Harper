@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's BrandBrandish: `brandish` where `brand` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`Brandish` means to wield a weapon. You probably mean `brand`."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.set("brandish", "brandished", "brandishes", "brandishing"),
+    x.ws(),
+    x.kind(func(t) {
+      return h.is.object_pronoun(t) && !text.contains("|her|it|them|", "|" + text.to_lower(t.t) + "|")
+    }))
+  forms := {h: "brand", d: "branded", s: "brands", g: "branding"}
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    verb := m.toks[m.s]
+    form := forms[text.to_lower(verb.t[len(verb.t)-1:])]
+    if is_undefined(form) { return undefined }
+    return {begin: verb.b, end: verb.e, fix: h.match_case(form, verb.t)}
+  })

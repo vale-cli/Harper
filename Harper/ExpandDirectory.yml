@@ -1,0 +1,21 @@
+---
+# Hand-written from Harper's ExpandDirectory: the abbreviation `dir`, where `directory` reads more clearly.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `directory` instead of `dir`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.set("dir", "dirs"))
+script: |
+  matches := h.lint(scope, expr, {anchor: "(?i)dirs?(?:[^a-z]|$)"}, func(m) {
+    full := text.to_lower(m.text) == "dir" ? "directory" : "directories"
+    return {begin: m.begin, end: m.end, fix: h.match_case(full, m.text)}
+  })

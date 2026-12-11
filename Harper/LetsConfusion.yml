@@ -1,0 +1,43 @@
+---
+# Hand-written from Harper's LetsConfusion: `let's us`, and `lets` before a
+# verb where `let's` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "To suggest an action, use 'let's' or 'let us'."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  redundant := x.seq(x.word("let's"), x.ws(), x.is("pronoun"))
+
+  bare := x.seq(x.set("lets", "let"), x.ws(), x.longest(
+    x.kind(func(t) {
+      return is.verb(t) && !is.noun(t) && !is.adjective(t) && !is.verb_progressive_form(t)
+    }),
+    x.seq(x.is("verb"), x.ws(), x.kind(func(t) {
+      return is.determiner(t) || is.pronoun(t) || is.conjunction(t)
+    }))))
+  bare = h.ready(bare)
+  redundant = h.ready(redundant)
+script: |
+  matches := h.lint(scope, redundant, {}, func(m) {
+    return {
+      begin: m.begin, end: m.end,
+      fix: h.match_case("lets " + m.toks[m.e-1].t, m.text),
+      message: "`let's` stands for `let us`, so including another pronoun is redundant."
+    }
+  })
+  for found in h.lint(scope, bare, {}, func(m) {
+    first := m.toks[m.s]
+    if first.t == "let" && m.toks[m.s+2].t == "go" { return undefined }
+    return {begin: first.b, end: first.e, fix: h.match_case("let's", first.t)}
+  }) {
+    matches = append(matches, found)
+  }

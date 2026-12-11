@@ -1,0 +1,41 @@
+---
+# Hand-written from Harper's Months: a month written without its capital.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Months should be written with a capital letter."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  all := "|january|february|march|april|may|june|july|august|september|october|november|december|"
+  ambiguous := x.set("march", "may", "august")
+  // A year or a day of the month.
+  dated := x.kind(func(t) {
+    if t.k != "n" { return false }
+    v := float(text.re_replace("(?i)(st|nd|rd|th)$", t.t, ""))
+    if is_undefined(v) { return false }
+    v = int(v)
+    return (v >= 1500 && v <= 2500) || (v >= 1 && v <= 31)
+  })
+  e := x.seq(x.any_of(
+    x.set("january", "february", "april", "june", "july", "september", "october", "november", "december"),
+    x.seq(x.set("every", "by", "during", "in", "last", "next", "of", "until"), x.ws(), ambiguous),
+    x.seq(ambiguous, x.ws(), dated)))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    for i := m.s; i < m.e; i++ {
+      t := m.toks[i]
+      if !text.contains(all, "|" + text.to_lower(t.t) + "|") { continue }
+      c := t.t[0:1]
+      if c >= "A" && c <= "Z" { return undefined }
+      return {begin: t.b, end: t.e, fix: text.to_upper(c) + t.t[1:]}
+    }
+    return undefined
+  })

@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's TheLastDays: `the last days` for `the last few days`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "To speak about recent time use `the last few` rather than just `the last`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  any := x.any()
+  e := x.but_not(
+    x.seq(
+      x.is("preposition"), x.ws(), x.word("the"), x.ws(), x.word("last"), x.ws(),
+      x.set("seconds", "minutes", "hours", "days", "weeks", "months", "years", "decades")),
+    x.seq(any, any, any, any, any, any, any, x.ws(), x.word("of")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+4]
+    return {begin: t.b, end: t.e, fix: t.t + " few"}
+  })

@@ -1,0 +1,17 @@
+---
+# Hand-written from Harper's Spaces: more than one space between words.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: existence
+message: 'There are several spaces where there should be only one.'
+level: warning
+ignorecase: true
+nonword: true
+action:
+  name: replace
+  params:
+    - ' '
+tokens:
+  - '(?<=[^\s.!?])(?:[ \t]{2,}|\t)(?=\S)'

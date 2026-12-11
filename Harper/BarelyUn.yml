@@ -1,0 +1,34 @@
+---
+# Hand-written from Harper's BarelyUn: `barely` before an adjective in `un-`,
+# such as `barely unusable`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Using `barely` with a negative adjective is a kind of double negative"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  // The adjective without its `un`, when that is a positive adjective too.
+  stem := func(t) {
+    if t.k != "w" || len(t.t) < 2 || text.to_lower(t.t[:2]) != "un" { return undefined }
+    e := h.entry(t.t[2:])
+    if is_undefined(e) { return undefined }
+    f := e.flags
+    if (f & h.ADJ) == 0 || (f & (h.COMPARATIVE | h.SUPERLATIVE)) != 0 { return undefined }
+    return t.t[2:]
+  }
+  e := x.all(
+    x.seq(x.word("barely"), x.ws(), x.is("positive_adjective")),
+    x.seq(x.any(), x.any(), x.kind(func(t) { return !is_undefined(stem(t)) })))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case(t.t[2:], t.t)}
+  })

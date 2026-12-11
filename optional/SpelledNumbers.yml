@@ -1,0 +1,33 @@
+---
+# Hand-written from Harper's SpelledNumbers: a whole number under ten written in digits.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Try to spell out numbers less than ten."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  math := import("math")
+  h := import("Harper/lib/harper")
+  names := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "[0-9]") {
+    for t in toks {
+      if !h.is.cardinal_number(t) { continue }
+      v := 0.0
+      if text.has_prefix(t.t, "0x") {
+        v = float(text.parse_int(t.t[2:], 16, 64))
+      } else {
+        v = float(t.t)
+      }
+      if is_undefined(v) || is_error(v) { continue }
+      if math.abs(v - math.floor(v)) < 2.220446049250313e-16 && v < 10.0 {
+        matches = append(matches, {begin: t.b, end: t.e, fix: names[int(v)]})
+      }
+    }
+  }

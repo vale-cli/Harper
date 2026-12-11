@@ -1,0 +1,31 @@
+---
+# Hand-written from Harper's OnFloor: `in` or `at` a floor of a building.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Corrects `in` to `on` when talking about position inside a building"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  floor := x.seq(x.set("in", "at"), x.ws(), x.word("the"), x.ws(), x.any(), x.ws(), x.word("floor"))
+  exceptions := x.longest(
+    x.seq(x.set("look", "looking", "looks", "looked"), x.ws(), x.word("up")),
+    x.set("stop", "stopping", "stops", "stopped"))
+  e := x.longest(floor, x.seq(exceptions, x.ws(), floor))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s]
+    lw := text.to_lower(t.t)
+    if lw != "in" && lw != "at" { return undefined }
+    return {
+      begin: t.b, end: t.e, fix: h.match_case("on", t.t),
+      message: "Corrects `" + t.t + "` to `on` when talking about position inside a building"
+    }
+  })

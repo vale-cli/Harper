@@ -1,0 +1,40 @@
+---
+# Hand-written from Harper's HopHope: `hope on a bus` for `hop`, and
+# `I hop we can` for `hope`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean to use 'hope' instead of 'hop' in this context?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  correct := {hoping: "hopping", hoped: "hopped", hope: "hop"}
+  to_hop := x.seq(
+    x.set("hoping", "hoped", "hope"), x.ws(), x.word("on"), x.ws(),
+    x.is("determiner"), x.ws(), x.set("airplane", "plane", "bus", "call", "train"))
+  to_hope := x.seq(x.is("nominal"), x.ws(), x.set("hop", "hopped"), x.ws(), x.is("nominal"))
+  to_hop = h.ready(to_hop)
+  to_hope = h.ready(to_hope)
+script: |
+  matches := h.lint(scope, to_hop, {}, func(m) {
+    t := m.toks[m.s]
+    fix := correct[text.to_lower(t.t)]
+    if is_undefined(fix) { return undefined }
+    return {
+      begin: t.b, end: t.e, fix: h.match_case(fix, t.t),
+      message: "Did you mean to use " + t.t + " instead of " + fix + " in this context?"
+    }
+  })
+  for f in h.lint(scope, to_hope, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: h.match_case("hope", t.t)}
+  }) {
+    matches = append(matches, f)
+  }

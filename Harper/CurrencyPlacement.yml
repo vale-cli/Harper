@@ -1,0 +1,92 @@
+---
+# Hand-written from Harper's CurrencyPlacement: a currency symbol on the
+# wrong side of its amount.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The position of the currency symbol matters."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  fmt := import("fmt")
+  h := import("Harper/lib/harper")
+  is := h.is
+
+  // amount writes a number as Harper prints it.
+  amount := func(s) {
+    suffix := ""
+    low := text.to_lower(s)
+    for o in ["st", "nd", "rd", "th"] {
+      if text.has_suffix(low, o) {
+        suffix = o
+        s = s[:len(s)-2]
+      }
+    }
+    if text.has_prefix(s, "0x") {
+      hex := text.trim_left(text.to_upper(s[2:]), "0")
+      return "0x" + (hex == "" ? "0" : hex) + suffix
+    }
+    dot := text.last_index(s, ".")
+    precision := dot < 0 ? 0 : len(s) - dot - 1
+    return fmt.sprintf("%." + string(precision) + "f", float(s)) + suffix
+  }
+  place := func(c, n) {
+    if c == "¢" { return n + c }
+    if c == "₽" || c == "₺" || c == "฿" { return n + " " + c }
+    if c == "¥" || c == "₩" { return c + " " + n }
+    return c + n
+  }
+  check := func(a, b) {
+    cur := a.k == "p" ? a : (b.k == "p" ? b : undefined)
+    if is_undefined(cur) || !is.currency(cur) { return undefined }
+    num := a.k == "n" ? a : (b.k == "n" ? b : undefined)
+    if is_undefined(num) { return undefined }
+    correct := place(cur.t, amount(num.t))
+    if correct == scope[a.b:b.e] { return undefined }
+    return {begin: a.b, end: b.e, fix: correct}
+  }
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "[$€£¥¢₽₺฿₩₭₹]") {
+    n := len(toks)
+    from := 0
+    for from < n {
+      to := from
+      for to < n && !h.chunk_ends(toks[to]) { to++ }
+      if to < n { to++ }
+      found := []
+      for i := from; i + 1 < to; i++ {
+        f := check(toks[i], toks[i+1])
+        if !is_undefined(f) { found = append(found, f) }
+      }
+      for i := from; i + 3 < to; i++ {
+        if !is.whitespace(toks[i+2]) || is.currency(toks[i]) { continue }
+        f := check(toks[i+1], toks[i+3])
+        if !is_undefined(f) { found = append(found, f) }
+      }
+      // Of two findings that overlap, the earlier and then the longer stands.
+      end := 0
+      for len(found) > 0 {
+        best := 0
+        for j := 1; j < len(found); j++ {
+          f := found[j]
+          g := found[best]
+          if f.begin < g.begin || (f.begin == g.begin && f.end > g.end) { best = j }
+        }
+        f := found[best]
+        rest := []
+        for j, g in found {
+          if j != best { rest = append(rest, g) }
+        }
+        found = rest
+        if f.begin < end { continue }
+        end = f.end
+        matches = append(matches, f)
+      }
+      from = to
+    }
+  }

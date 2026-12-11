@@ -1,35 +1,46 @@
 ---
-# Hand-written from Harper's ExpandTimeShorthands: prose spells the unit out.
-#
-# The generated rule keyed on punctuation. As with the memory units, Harper
-# picks the singular after `1` and the plural after anything else.
+# Hand-written from Harper's ExpandTimeShorthands: `hr`, `min`, `sec` or `ms`
+# after a quantity, where prose spells the unit out.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
-message: "Prose usually spells out the unit."
+extends: script
+message: "Did you mean the full unit?"
 level: suggestion
-ignorecase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '(?<=\b1\s{0,2})msecs\b': "millisecond"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})msecs\b': "milliseconds"
-  '(?<=\b1\s{0,2})mins\b': "minute"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})mins\b': "minutes"
-  '(?<=\b1\s{0,2})secs\b': "second"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})secs\b': "seconds"
-  '(?<=\b1\s{0,2})msec\b': "millisecond"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})msec\b': "milliseconds"
-  '(?<=\b1\s{0,2})hrs\b': "hour"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})hrs\b': "hours"
-  '(?<=\b1\s{0,2})min\b': "minute"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})min\b': "minutes"
-  '(?<=\b1\s{0,2})sec\b': "second"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})sec\b': "seconds"
-  '(?<=\b1\s{0,2})hr\b': "hour"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})hr\b': "hours"
-  '(?<=\b1\s{0,2})ms\b': "millisecond"
-  '(?<=\b(?:[02-9]|\d\d+)\s{0,2})ms\b': "milliseconds"
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  // Whether a quantity is plural, or undefined when the token is none.
+  plurality := func(t) {
+    if t.k == "w" {
+      if is_undefined(h.entry(t.t)) { return undefined }
+      if h.is.determiner(t) || t.t == "a" || t.t == "an" { return false }
+      return t.t == "many" ? true : undefined
+    }
+    if t.k != "n" { return undefined }
+    s := text.re_replace("(?i)(st|nd|rd|th)$", t.t, "")
+    v := text.has_prefix(text.to_lower(s), "0x") ? float(text.parse_int(s[2:], 16, 64)) : float(s)
+    if is_undefined(v) { return undefined }
+    return v != 1.0 && v != -1.0
+  }
+  full := {hr: "hour", hrs: "hour", min: "minute", mins: "minute", sec: "second", secs: "second",
+    ms: "millisecond", msec: "millisecond", msecs: "millisecond"}
+  unit := x.set("hr", "hrs", "min", "mins", "sec", "secs", "ms", "msec", "msecs")
+  e := x.seq(
+    x.kind(func(t) { return !is_undefined(plurality(t)) }),
+    x.longest(unit, x.seq(x.ws_h(), unit)))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    word := full[t.t]
+    if is_undefined(word) { return undefined }
+    plural := plurality(m.toks[m.s])
+    if plural { word += "s" }
+    return {begin: t.b, end: t.e, fix: (m.e - m.s == 2 ? " " : "") + word,
+      message: "Did you mean `" + word + "`?"}
+  })

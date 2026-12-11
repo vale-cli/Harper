@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's Dashes: `--` for an en dash, `---` for an em dash.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Replace these two hyphens with an en dash (–)."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  hyphen := x.is("hyphen")
+  e := x.longest(x.seq(hyphen, hyphen, x.one_or_more(hyphen)), x.seq(hyphen, hyphen))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "--"}, func(m) {
+    count := m.e - m.s
+    if count == 2 { return {begin: m.begin, end: m.end, fix: "–"} }
+    if count == 3 {
+      return {begin: m.begin, end: m.end, fix: "—", message: "Replace these three hyphens with an em dash (—)."}
+    }
+    // Harper leaves a longer run alone.
+    return undefined
+  })

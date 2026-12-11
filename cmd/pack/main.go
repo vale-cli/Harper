@@ -11,7 +11,9 @@
 //	└── Harper/
 //	    ├── .vale.ini
 //	    └── styles/
-//	        └── Harper/*.yml
+//	        └── Harper/
+//	            ├── *.yml
+//	            └── lib/*.tengo
 //
 // Usage:
 //
@@ -57,12 +59,17 @@ func main() {
 		fatal(err)
 	}
 
-	archive := filepath.Join(*out, *name+".zip")
-	if err = write(archive, *name, rules, *dict); err != nil {
+	modules, err := collectModules(*hand, *gen)
+	if err != nil {
 		fatal(err)
 	}
 
-	fmt.Printf("%s: %d rules\n", archive, len(rules))
+	archive := filepath.Join(*out, *name+".zip")
+	if err = write(archive, *name, rules, modules, *dict); err != nil {
+		fatal(err)
+	}
+
+	fmt.Printf("%s: %d rules, %d modules\n", archive, len(rules), len(modules))
 }
 
 // collect gathers every rule by name, hand-written winning over generated.
@@ -83,7 +90,22 @@ func collect(hand, gen string) (map[string]string, error) {
 	return rules, nil
 }
 
-func write(archive, name string, rules map[string]string, dict string) error {
+// collectModules gathers what the script rules import, from each side's lib.
+func collectModules(hand, gen string) (map[string]string, error) {
+	modules := map[string]string{}
+	for _, dir := range []string{gen, hand} {
+		matches, err := filepath.Glob(filepath.Join(dir, "lib", "*.tengo"))
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range matches {
+			modules["lib/"+filepath.Base(m)] = m
+		}
+	}
+	return modules, nil
+}
+
+func write(archive, name string, rules, modules map[string]string, dict string) error {
 	f, err := os.Create(archive)
 	if err != nil {
 		return err
@@ -113,14 +135,22 @@ func write(archive, name string, rules map[string]string, dict string) error {
 		}
 	}
 
-	names := make([]string, 0, len(rules))
-	for n := range rules {
+	files := map[string]string{}
+	for n, path := range rules {
+		files[n] = path
+	}
+	for n, path := range modules {
+		files[n] = path
+	}
+
+	names := make([]string, 0, len(files))
+	for n := range files {
 		names = append(names, n)
 	}
 	sort.Strings(names)
 
 	for _, n := range names {
-		src, oerr := os.Open(rules[n])
+		src, oerr := os.Open(files[n])
 		if oerr != nil {
 			return oerr
 		}

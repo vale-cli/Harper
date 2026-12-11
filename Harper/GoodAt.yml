@@ -1,0 +1,37 @@
+---
+# Hand-written from Harper's GoodAt: `good in` a skill, for `good at`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use 'good at' to describe proficiency with a skill."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  good := x.set("good", "bad", "great", "okay", "OK")
+  e := x.any_of(
+    x.seq(
+      x.any_of(
+        x.inflection_of_be(),
+        x.set("I'm", "we're", "you're", "he's", "she's", "it's", "they're", "Im", "were",
+          "youre", "your", "hes", "shes", "its", "theyre")),
+      x.ws(),
+      x.opt(x.seq(x.word("not"), x.ws())),
+      x.opt(x.seq(x.is("frequency_adverb"), x.ws())),
+      x.opt(x.seq(x.is("degree_adverb"), x.ws())),
+      good, x.ws(), x.word("in"), x.ws(), x.any_word()),
+    x.seq(
+      good, x.ws(), x.word("in"), x.ws(),
+      x.set("biology", "chemistry", "math", "mathematics", "physics", "programming", "coding",
+        "c", "debugging", "go", "java", "javascript", "laravel", "python", "ruby", "english",
+        "chinese", "french", "german", "japanese", "spanish")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-3]
+    return {begin: t.b, end: t.e, fix: h.match_case("at", t.t)}
+  })

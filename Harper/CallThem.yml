@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's CallThem: `call them as`, where `as` is redundant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "`as` is redundant in this context."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  post := x.seq(x.ws(), x.set("if", "it"))
+  first := x.seq(x.derived("call"), x.ws(), x.is("pronoun"), x.ws(), x.word("as"), x.unless(post))
+  second := x.seq(x.derived("call"), x.ws(), x.word("as"), x.ws(), x.is("pronoun"), x.unless(post))
+  expr := h.ready(x.any_of(first, second))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    // The finding is `as` and the space before it.
+    at := is_undefined(h.run(first, m.toks, m.s, m.e, m.s)) ? m.s + 1 : m.s + 3
+    return {begin: m.toks[at].b, end: m.toks[at+1].e}
+  })

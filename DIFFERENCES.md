@@ -1,159 +1,86 @@
 # Where this style and Harper disagree
 
-Two kinds of difference: rules this style does not port at all, and findings it
-makes that Harper does not. The second kind is listed in full, because it is
-the one a reader notices.
+Over the measurement text, nowhere: every finding Harper makes this style
+makes, and it makes no others. This file records how that is measured and
+where the two can still part ways on other text.
 
 ## 📌 The pin
 
 | | |
 |---|---|
 | Harper | `v2.7.0`, commit `dc1182c` (`HARPER_REF` in the Makefile) |
-| Vale | `v3.17.0` |
+| Vale | built from `vale-cli/vale`, branch `v3`: commit `96031a58`, which no release has yet |
 | Corpus | `corpus.txt`, 667,584 bytes, built by `cmd/corpusgen` from that checkout |
-| Measured on | 2026-08-04, Apple M1, macOS 15.7.4 |
+| Measured on | 2026-12-11, Apple M1, macOS 15.7.9 |
 
 ```sh
 make measure
 ```
 
 ```
-harper findings : 3099
-we reproduced   : 2972
-we missed       : 127
-we invented     : 3
-accepted        : 2
+harper findings : 10348
+we reproduced   : 10348
+we missed       : 0
+we invented     : 0
 
-recall     95.9%
-precision  99.8%
-F1         97.8%
+recall    100.0%
+precision 100.0%
 ```
 
-The comparison is `-ported`, so it covers only the rules this style claims to
-implement; without that flag it reports the whole distance to Harper, spelling
-included. Rerunning against a different Harper changes every number here.
+The comparison runs every rule on both sides, spelling included. Rerunning
+against a different Harper changes every number here.
 
-Findings are matched by overlap rather than equality. Two tools rarely agree on
-the exact span — Harper flags `GB` where a rule here flags `16GB` — and
-demanding the same span would count that one finding as both a miss and a false
-positive.
+Findings are matched by overlap on the same line, not by rule name. Two tools
+rarely agree on the exact span, and demanding the same span would count one
+finding as both a miss and a false positive.
 
-## 🔍 The five findings Harper does not make
+`accepted.tsv` is where a finding this style makes on purpose, and Harper does
+not, is written down with its reason. It holds none.
 
-Three are defects. The other two are findings this style is right to make and
-keeps, recorded in `accepted.tsv`. Each was re-run on its own sentence, alone
-in a file, to separate the ones that survive from the ones the corpus
-manufactures.
+## 🔧 How the match is made
 
-### Right, where Harper is silent (2)
+A `script` rule does not use Vale's tokens or tagger. `Harper/lib/harper.tengo`
+is Harper's lexer, its dictionary lookup and its tagger, written again for
+Vale's script engine, and each rule is the expression Harper wrote, as a
+pattern over those tokens. Vale's pattern finder does the matching. Over the
+corpus the module's tokens and tags are the same as Harper's, token for token.
 
-| rule | text | suggests |
-|---|---|---|
-| `ItsPossessive` | `FYI, USL is changing it's tact internally about MLS II teams.` | `it's` → `its` |
-| `ItsPossessive` | `FYI, USL is changing it's tack internally about MLS II teams.` | `it's` → `its` |
+A paragraph is read once and kept for every rule, and a rule is not run on a
+block that has none of the words its expression needs.
 
-`changing its tack` is correct English and `changing it's tack` is not. Harper's
-tagger declines to call `tact` or `tack` a noun there, so its own rule never
-fires. Counting these against the port is an artifact of measuring against
-Harper rather than against English.
+The generated phrase rules are plain Vale checks, and are kept because they
+agree with Harper as they are.
 
-### Simply wrong (3)
+## 🚧 Where the two can still differ
 
-| rule | text | suggests | why it is wrong |
-|---|---|---|---|
-| `ItsPossessive` | `They doubt it's Tesla this year.` | `it's` → `its` | `it is Tesla`; the contraction is right |
-| `Everyday` | `Our everyday make up stays in this drawer.` | `everyday` → `every day` | the adjective, modifying `make up` |
-| `ThereIsAgreementPluralBe` | `if there were bias, the average size of the classes` | verb/noun number | `bias` is not countable here |
+**Harper reports one finding per span; this style reports one per rule.** When
+two of Harper's linters flag overlapping text it keeps one of them. Vale has
+no such pass, so `softwares` is reported here by both `SpellCheck` and
+`MassNouns`. The text flagged is the same; the count of alerts on it is not.
 
-Three in 2,977 findings, 0.10%. All three are plausible suggestions in a
-context that happens not to want them.
+**Three rules read a noun phrase Harper finds with a neural model.** The
+model is not ported. `HowTo` reads every word as outside a noun phrase,
+`PronounInflectionBe` reads a pronoun as one, and `MissingTo` goes by part of
+speech. All three agree with Harper on the corpus and on the linters' own
+tests.
 
-## 🧱 Why these five and not fewer
+**The dialect is American.** Harper takes a dialect as a setting.
+`Regionalisms`, `InOnTheCards`, `TillDate`, `HaveTakeALook` and
+`OutOfTheWindow` are ported for its default.
 
-Four of the five come down to Harper's tagger and Vale's disagreeing about one
-word:
+**A removal carries no fix.** Where Harper's suggestion is to delete the
+text, the alert has the message and the span and no `Action`.
 
-```
-I doubt it's compression this year.    Harper flags
-They doubt it's compression.           Harper is silent
-
-He is changing it's direction.         Harper flags
-He is changing it's tact.              Harper is silent
-```
-
-The structure is identical in each pair. Harper's tagger calls `doubt` a verb
-after `I` and a noun after `They`; it declines to call `tact` or `Tesla` a noun
-where Vale's does. No pattern reaches that, because the rules already agree —
-the taggers do not.
-
-The fifth is the same disagreement about a different property. `there were
-bias` is a number mismatch by Vale's reading, which has `bias` as a singular
-count noun; Harper reads it as already plural and says nothing.
-
-## ⚖️ Why the rules are not dropped
-
-Three rules produce all five. Removing them would take precision to 100%:
-
-| rule | reproduces | invents | net |
-|---|---|---|---|
-| `ItsPossessive` | 36 | 1 | +35 |
-| `Everyday` | 20 | 1 | +19 |
-| `ThereIsAgreementPluralBe` | 52 | 1 | +51 |
-
-That costs 108 of Harper's findings to remove 3 disagreements — thirty-six
-correct findings for each one — and two of the five are cases where this style
-catches an error Harper misses. A rule is only free to drop when it is net zero
-or worse, and these three are not.
-
-The `ThereIsAgreementPluralBe` row is the family's whole count: Harper reports
-all of this under `ThereIsAgreement`, so there is nothing finer to divide
-between the six rules covering it here.
-
-Excluding the individual words instead (`tact`, `Tesla`, `doubt`, `bias`) would
-reach zero at almost no cost to recall, and is worse than either: `it's tact` is
-exactly the error `ItsPossessive` exists to catch.
-
-## 🚧 What is not ported
-
-**Vale's tagger is less certain about broken sentences.** Vale tags parts of
-speech with a statistical model that reads context; Harper leans on its
-dictionary. The model is the more accurate of the two on ordinary prose — but a
-grammar rule only ever runs on text that is already wrong, which is exactly
-where context stops helping:
-
-```
-aware   JJ   She was aware of the risk.               <- ordinary prose
-aware   NN   They were all ready aware of the risk.   <- what the rule sees
-```
-
-Shipping Harper's dictionary helps, but only so far. `model:` is a lexicon laid
-over the model, not a replacement: where it lists one tag it decides, and where
-it lists several the model's answer stands. Harper gives `better` three
-readings, so the model decides, and it reads the following word:
-
-```
-better than the other   ->  better/JJR
-better then the other   ->  better/NN
-```
-
-A rule written against `JJR` to catch `then`/`than` confusion is therefore
-defeated by the confusion itself. Rules triggered by a misspelling name their
-words outright instead of asking for a tag; `Harper/ThenThan.yml`,
-`WereWhere.yml` and `SimplePastToPastParticiple.yml` all do, and say so.
-
-**Some of Harper's rules count evidence instead of matching patterns.**
-`ConvenientStore` weighs how many nearby words suggest a shop against how many
-suggest a database. Vale's checks match; they do not score. Not ported.
+**`UseTitleCase` runs on headings.** Its span is the heading's text, without
+the marker.
 
 **Some of Harper's rules are not ones Harper runs.** Nine of its 823 linters
-ship disabled, and two more — `HopeYoure` and `TakeSerious` — exist as Rust
-with passing tests but never join its lint group, so Harper cannot report them
-however it is configured. `cmd/rustgen` skips them, and `cmd/offcheck` rechecks
-the list on every `make verify`.
+ship disabled; they are ported in `optional/` and left out of the package.
+Three more exist as Rust with passing tests and never join its lint group:
+`HopeYoure`, `ItWouldBe` and `TakeSerious`. Harper cannot report them however
+it is configured, so they are not ported. `cmd/offcheck` rechecks both lists
+on every `make verify`.
 
-**One Harper rule can become several Vale rules.** A `sequence` matches a fixed
-number of tokens, so a Harper rule accepting phrases of several lengths becomes
-a numbered family. They keep the original name, so disabling `Harper.Everyday`
-still disables all of it.
-
-None of these produces a false correction, which is the property worth keeping.
+**The corpus is Harper's tests, not all of English.** It holds every sentence
+Harper's rules are tested against. A rule that agrees there can still differ
+on a construction no test covers.

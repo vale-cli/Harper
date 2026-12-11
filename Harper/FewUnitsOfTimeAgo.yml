@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's FewUnitsOfTimeAgo: `few days ago` for
+# `a few days ago`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "In this construction you need to use `a few` instead of just `few`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  // Any token but the word `a`, in either case.
+  not_a := x.kind(func(t) { return t.k != "w" || text.to_lower(t.t) != "a" })
+  e := x.seq(not_a, x.ws(), x.word("few"), x.ws(), x.time_unit(), x.ws(), x.word("ago"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    for i := m.s; i < m.s + 3; i++ {
+      t := m.toks[i]
+      if text.to_lower(t.t) == "few" {
+        return {begin: t.b, end: t.e, fix: h.match_case("a few", t.t)}
+      }
+    }
+    return undefined
+  })

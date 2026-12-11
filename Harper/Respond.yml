@@ -1,0 +1,30 @@
+---
+# Hand-written from Harper's Respond: the noun `response` where the verb
+# `respond` is needed after an auxiliary.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the verb `respond` here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  helper := x.kind(func(t) {
+    if h.is.auxiliary_verb(t) { return true }
+    if !h.is.verb(t) { return false }
+    return text.contains("|do|did|does|won't|don't|didn't|doesn't|", "|" + text.replace(text.to_lower(t.t), "’", "'", -1) + "|")
+  })
+  e := x.any_of(
+    x.seq(x.is("nominal"), x.ws(), helper, x.ws(), x.word("response")),
+    x.seq(x.is("nominal"), x.ws(), helper, x.ws(), x.is("adverb"), x.ws(), x.word("response")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("respond", t.t)}
+  })

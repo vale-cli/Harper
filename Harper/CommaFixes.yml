@@ -1,0 +1,54 @@
+---
+# Hand-written from Harper's CommaFixes: a comma with a space before it,
+# none after it, or an East Asian comma in English text.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use a space after a comma."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  before := "Don't use a space before a comma."
+  asian := "Avoid East Asian commas in English contexts."
+  after := "Use a space after a comma."
+  kind := func(toks, i) {
+    if i < 0 || i >= len(toks) { return "" }
+    t := toks[i]
+    if t.k == "x" && is_undefined(t.like) { return "u" }
+    return t.k
+  }
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "[,、，]") {
+    for i, c in toks {
+      if !h.is.comma(c) { continue }
+      east := c.t != ","
+      k0 := kind(toks, i - 2)
+      k1 := kind(toks, i - 1)
+      k3 := kind(toks, i + 1)
+      k4 := kind(toks, i + 2)
+      spaced := k0 == "w" && k1 == "s"
+      if east && k1 == "w" && k3 == "s" && k4 == "w" {
+        matches = append(matches, {begin: c.b, end: c.e, fix: ",", message: asian})
+      } else if spaced && !east && k3 == "s" && k4 == "w" {
+        matches = append(matches, {begin: toks[i-1].b, end: toks[i-1].e, message: before})
+      } else if spaced && east && k3 == "s" && k4 == "w" {
+        matches = append(matches, {begin: toks[i-1].b, end: c.e, fix: ",", message: before + " " + asian})
+      } else if k1 == "w" && !east && k3 == "w" {
+        matches = append(matches, {begin: c.b, end: c.e, fix: ", ", message: after})
+      } else if k1 == "w" && east && k3 == "w" {
+        matches = append(matches, {begin: c.b, end: c.e, fix: ", ", message: asian + " " + after})
+      } else if spaced && !east && k3 == "w" {
+        matches = append(matches, {begin: toks[i-1].b, end: c.e, fix: ", ", message: before + " " + after})
+      } else if spaced && east && k3 == "w" {
+        matches = append(matches, {begin: toks[i-1].b, end: c.e, fix: ", ", message: before + " " + asian + " " + after})
+      } else if east && k1 != "u" && k3 != "u" {
+        matches = append(matches, {begin: c.b, end: c.e, fix: ",", message: asian})
+      }
+    }
+  }

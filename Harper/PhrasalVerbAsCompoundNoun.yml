@@ -1,0 +1,97 @@
+---
+# Hand-written from Harper's PhrasalVerbAsCompoundNoun: a compound noun such
+# as `backup` where the phrasal verb `back up` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This word should be a phrasal verb, not a compound noun."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is := h.is
+  particles := ["around", "back", "down", "in", "on", "off", "out", "over", "up"]
+  phrases := {
+    backup: "|file|images|link|links|location|plan|sites|snapshots|",
+    callback: "|function|handlers|",
+    layout: "|estimation|",
+    markup: "|language|languages|",
+    mouseover: "|hints|",
+    playback: "|latency|speed|",
+    plugin: "|architecture|classes|development|developer|docs|ecosystem|files|interface|name|packages|suite|support|",
+    popup: "|window|",
+    rollout: "|logic|status|",
+    startup: "|environments|",
+    throwback: "|machine|",
+    workout: "|constraints|preference|"
+  }
+  is_verb := func(w) {
+    e := h.entry(w)
+    return !is_undefined(e) && (e.flags & h.VERB) != 0
+  }
+  // word_at is the word one whitespace token away from i, in direction d.
+  word_at := func(toks, i, d) {
+    j := i + d
+    if j < 0 || j >= len(toks) || !is.whitespace(toks[j]) { return undefined }
+    j += d
+    if j < 0 || j >= len(toks) || toks[j].k != "w" { return undefined }
+    return toks[j]
+  }
+  in_noun_list := func(toks, i) {
+    prev := word_at(toks, i, -1)
+    if is_undefined(prev) || !is.conjunction(prev) { return false }
+    if i < 3 { return false }
+    t := toks[i-3]
+    if is.comma(t) { return true }
+    if is.whitespace(t) { return i >= 4 && (is.noun(toks[i-4]) || is.comma(toks[i-4])) }
+    return false
+  }
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)[a-z](?:around|back|down|in|on|off|out|over|up)\\b") {
+    for i, t in toks {
+      if t.k != "w" || !is.noun(t) || is.proper_noun(t) || is.verb(t) { continue }
+      if text.contains_any(t.t, "-'’") { continue }
+      lw := text.to_lower(t.t)
+      if lw == "gallon" || lw == "dragon" { continue }
+      cut := -1
+      for p in particles {
+        if text.has_suffix(lw, p) {
+          cut = len(t.t) - len(p)
+          break
+        }
+      }
+      if cut < 0 { continue }
+      phrasal := t.t[:cut] + " " + t.t[cut:]
+      part_verb := is_verb(t.t[:cut])
+      whole_verb := is_verb(phrasal)
+      if !part_verb && !whole_verb { continue }
+      prev := word_at(toks, i, -1)
+      next := word_at(toks, i, 1)
+      if is_undefined(prev) && is_undefined(next) { continue }
+      if !is_undefined(prev) {
+        if is.adjective(prev) || is.determiner(prev) { continue }
+        if (is.noun(prev) && !is.plural_noun(prev)) || text.to_lower(prev.t) == "settings" { continue }
+        if in_noun_list(toks, i) { continue }
+        if is.preposition(prev) && text.to_lower(prev.t) != "to" { continue }
+        if is.oov(prev) { continue }
+      } else if is.preposition(next) {
+        continue
+      }
+      if !is_undefined(next) {
+        nl := text.to_lower(next.t)
+        if is.pronoun(next) && (nl == "that" || nl == "which") { continue }
+        after := phrases[lw]
+        if is.noun(next) && !is_undefined(after) && text.contains(after, "|" + nl + "|") { continue }
+        if (is.verb_third_person_singular_present_form(next) || is.verb_simple_past_form(next) ||
+          is.verb_past_form(next)) && !is.plural_noun(next) { continue }
+      }
+      m := {begin: t.b, end: t.e, fix: phrasal}
+      if !whole_verb { m.message = "This word might be a phrasal verb rather than a compound noun." }
+      matches = append(matches, m)
+    }
+  }

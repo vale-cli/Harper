@@ -1,0 +1,53 @@
+---
+# Hand-written from Harper's DisjointPrefixes: a prefix written apart from its word.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This looks like a prefix that can be joined with the rest of the word."
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  hyphen := x.is("hyphen")
+  e := x.but_not(
+    x.seq(
+      x.set("anti", "auto", "bi", "counter", "de", "dis", "extra", "fore", "hyper", "il", "im",
+        "inter", "ir", "macro", "mal", "micro", "mid", "mini", "mis", "mono", "multi",
+        "non", "omni", "post", "pre", "pro", "re", "semi", "sub", "super", "trans", "tri",
+        "ultra", "un", "uni", "co", "out", "over", "under", "up"),
+      x.ws_h(),
+      x.kind(func(t) { return h.is.verb(t) || h.is.noun(t) }),
+      x.opt(hyphen)),
+    x.any_of(
+      x.seq(x.any(), x.any(), x.any(), hyphen),
+      x.seq(x.word("co"), x.any(), x.set("op", "ops")),
+      x.seq(x.word("out"), x.ws(), x.set("boxes", "facing", "live", "numbers", "playing")),
+      x.seq(x.word("over"), x.ws(), x.set("all", "joy", "long", "night", "reading", "steps", "time")),
+      x.seq(x.word("under"), x.ws(), x.set("development", "mine")),
+      x.seq(x.word("up"), x.ws(), x.set("loading", "right", "state", "time", "trend"))))
+  has := func(w) { return !is_undefined(h.entry(w)) }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if m.s > m.lo {
+      p := m.toks[m.s-1]
+      if h.is.hyphen(p) || h.is.apostrophe(p) { return undefined }
+    }
+    a := m.toks[m.s].t
+    b := m.toks[m.s+2].t
+    hyphenated := h.is.hyphen(m.toks[m.s+1])
+    if has(a + (hyphenated ? "-" : " ") + b) { return undefined }
+    fix := undefined
+    if !hyphenated && has(a + "-" + b) {
+      fix = a + "-" + b
+    } else if has(a + b) {
+      fix = a + b
+    } else {
+      return undefined
+    }
+    return {begin: m.begin, end: m.end, fix: h.match_case(fix, m.text)}
+  })

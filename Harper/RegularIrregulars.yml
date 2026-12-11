@@ -1,0 +1,165 @@
+---
+# Hand-written from Harper's RegularIrregulars: a regular ending on a word
+# whose inflection is irregular, as in `childs` or `eated`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the irregular form instead"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+
+  // Harper's irregular nouns, each `singular=plural`.
+  nouns := "|addendum=addenda|aircraft=aircraft|aircraftman=aircraftmen|aircraftwoman=aircraftwomen|" +
+    "airman=airmen|alderman=aldermen|alga=algae|alveolus=alveoli|anchorman=anchormen|" +
+    "anchorwoman=anchorwomen|atrium=atria|axis=axes|bacillus=bacilli|bacterium=bacteria|" +
+    "bandsman=bandsmen|bargeman=bargemen|bellman=bellmen|biceps=biceps|boatman=boatmen|" +
+    "bronchus=bronchi|businesswoman=businesswomen|cactus=cacti|cameraperson=camerapeople|" +
+    "candelabrum=candelabra|catharsis=catharses|chairman=chairmen|chairwoman=chairwomen|" +
+    "child=children|churchwoman=churchwomen|clansman=clansmen|clanswoman=clanswomen|" +
+    "committeeman=committeemen|committeewoman=committeewomen|continuum=continua|" +
+    "corpus=corpora|craftsman=craftsmen|craftswoman=craftswomen|crisis=crises|" +
+    "cyclops=cyclopes|datum=data|deer=deer|diaeresis=diaereses|diagnosis=diagnoses|" +
+    "dominatrix=dominatrices|draughtsman=draughtsmen|draughtswoman=draughtswomen|" +
+    "effluvium=effluvia|emphasis=emphases|esophagus=esophagi|extremum=extrema|fish=fish|" +
+    "foot=feet|footman=footmen|formula=formulae|forum=fora|freeman=freemen|" +
+    "frontiersman=frontiersmen|frontierswoman=frontierswomen|frontman=frontmen|" +
+    "garbageman=garbagemen|genesis=geneses|genie=genii|genius=genii|genus=genera|" +
+    "glissando=glissandi|goose=geese|graffito=graffiti|grandchild=grandchildren|" +
+    "handyman=handymen|hitman=hitmen|houseman=housemen|iceman=icemen|ilium=ilia|" +
+    "index=indices|intermezzo=intermezzi|journeyman=journeymen|labium=labia|lamina=laminae|" +
+    "laundrywoman=laundrywomen|laywoman=laywomen|linesman=linesmen|lira= lire|" +
+    "longshoreman=longshoremen|louse=lice|madman=madmen|mailman=mailmen|man=men|" +
+    "memorandum=memoranda|metathesis=metatheses|minimum=minima|mitosis=mitoses|" +
+    "motorman=motormen|mouse=mice|muscleman=musclemen|nemesis=nemeses|" +
+    "nightwatchman=nightwatchmen|oarsman=oarsmen|oarswoman=oarswomen|oasis=oases|" +
+    "ombudsman=ombudsmen|optimum=optima|ouroboros=ouroboroi|ox=oxen|palazzo=palazzi|" +
+    "papyrus=papyri|parenthesis=parentheses|patina=patinae|patrolman=patrolmen|" +
+    "pericardium=pericardia|periphrasis=periphrases|person=people|pharynx=pharynges|" +
+    "phenomenon=phenomena|plainclothesman=plainclothesmen|pneumococcus=pneumococci|" +
+    "pressman=pressmen|prosthesis=protheses|quantum=quanta|radius=radii|radix=radices|" +
+    "repairman=repairmen|salesman=salesmen|saleswoman=saleswomen|sandman=sandmen|" +
+    "schema=schemata|seraph=seraphim|sheep=sheep|shoreman=shoremen|signore=signori|" +
+    "simulacrum=simulacra|solarium=solaria|species=species|spokesman=spokesmen|" +
+    "spokesperson=spokespeople|spokeswoman=spokeswomen|statesman=statesmen|" +
+    "stateswoman=stateswomen|steersman=steersmen|stimulus=stimuli|stratum=strata|" +
+    "streptococcus=streptococci|succubus=succubi|symbiosis=symbioses|tarsus=tarsi|taxon=taxa|" +
+    "testatrix=testatrices|testis=testes|thesis=theses|thrombosis=thromboses|tooth=teeth|" +
+    "townsman=townsmen|townswoman=townswomen|tradesman=tradesmen|tradeswoman=tradeswomen|" +
+    "uterus=uteri|vertebra=vertebrae|vertex=vertices|vivarium=vivaria|" +
+    "washerwoman=washerwomen|woman=women|woodlouse=woodlice|workingwoman=workingwomen|" +
+    "workman=workmen|"
+
+  // Harper's irregular verbs, each `lemma=preterite,participle`.
+  verbs := "|arise=arose,arisen|awake=awoke,awoken|bear=bore,born|become=became,become|" +
+    "begin=began,begun|bend=bent,bent|bet=bet,bet|bid=bade,bidden|bind=bound,bound|" +
+    "bite=bit,bitten|bleed=bled,bled|blow=blew,blown|break=broke,broken|breed=bred,bred|" +
+    "bring=brought,brought|build=built,built|burst=burst,burst|buy=bought,bought|" +
+    "catch=caught,caught|choose=chose,chosen|come=came,come|cost=cost,cost|cut=cut,cut|" +
+    "dig=dug,dug|dive=dove,dove|do=did,done|drink=drank,drunk|drive=drove,driven|" +
+    "eat=ate,eaten|fall=fell,fallen|feed=fed,fed|feel=felt,felt|fight=fought,fought|" +
+    "find=found,found|fly=flew,flown|forget=forgot,forgotten|forgo=forwent,forgone|" +
+    "freeze=froze,frozen|get=got,got|give=gave,given|go=went,gone|grow=grew,grown|" +
+    "have=had,had|hear=heard,heard|hit=hit,hit|hold=held,held|hurt=hurt,hurt|" +
+    "input=input,input|keep=kept,kept|kneel=knelt,knelt|know=knew,known|lay=laid,laid|" +
+    "lead=led,led|leave=left,left|lend=lent,lent|let=let,let|lie=lay,lain|light=lit,lit|" +
+    "lose=lost,lost|make=made,made|mean=meant,meant|meet=met,met|mistake=mistook,mistaken|" +
+    "output=output,output|overtake=overtook,overtaken|overthrow=overthrew,overthrown|" +
+    "overwind=overwound,overwound|overwrite=overwrote,overwritten|partake=partook,partaken|" +
+    "pay=paid,paid|put=put,put|read=read,read|redo=redid,redone|remake=remade,remade|" +
+    "reread=reread,reread|reset=reset,reset|ride=rode,ridden|ring=rang,rung|rise=rose,risen|" +
+    "run=ran,run|see=saw,seen|sell=sold,sold|send=sent,sent|set=set,set|sew=sewed,sewn|" +
+    "shake=shook,shaken|shed=shed,shed|shine=shone,shone|shoe=shod,shod|shoot=shot,shot|" +
+    "show=showed,shown|shrink=shrank,shrunk|shut=shut,shut|sing=sang,sung|sink=sank,sunk|" +
+    "sit=sat,sat|slay=slew,slain|sleep=slept,slept|slide=slid,slid|slit=slit,slit|" +
+    "speak=spoke,spoken|spend=spent,spent|spin=spun,spun|spit=spat,spat|split=split,split|" +
+    "spread=spread,spread|spring=sprang,sprung|stand=stood,stood|steal=stole,stolen|" +
+    "stick=stuck,stuck|sting=stung,stung|stink=stank,stunk|stride=strode,stridden|" +
+    "strike=struck,stricken|string=strung,strung|swear=swore,sworn|sweep=swept,swept|" +
+    "swell=swelled,swollen|swim=swam,swum|swing=swung,swung|take=took,taken|" +
+    "teach=taught,taught|tear=tore,torn|think=thought,thought|throw=threw,thrown|" +
+    "tread=trod,trodden|undo=undid,undone|wake=woke,woken|wear=wore,worn|weave=wove,woven|" +
+    "weep=wept,wept|wet=wet,wet|win=won,won|wind=wound,wound|write=wrote,written|"
+
+  // lookup is what a table holds for a word in any case, or "".
+  lookup := func(table, w) {
+    key := "|" + text.to_lower(w) + "="
+    at := text.index(table, key)
+    if at < 0 { return "" }
+    rest := table[at + len(key):]
+    return rest[:text.index(rest, "|")]
+  }
+  word := func(w) { return {k: "w", t: w} }
+  plural := func(w) { return h.is.plural_noun(word(w)) }
+script: |
+  matches := []
+  for t in h.tokens(scope) {
+    if t.k != "w" { continue }
+    w := t.t
+    n := len(w)
+    lw := text.to_lower(w)
+    ed := text.has_suffix(lw, "ed")
+    er := text.has_suffix(lw, "er")
+    if !(ed || er || text.has_suffix(lw, "s") || text.has_suffix(lw, "est")) { continue }
+    if !h.is.oov(t) { continue }
+
+    found := []
+    add := func(s) {
+      for f in found {
+        if f == s { return }
+      }
+      found = append(found, s)
+    }
+
+    // Plural nouns: `childs`, `kittys`, `shelfs`, `heros`.
+    if text.has_suffix(w, "s") {
+      singulars := [w[:n-1]]
+      if text.has_suffix(w, "es") { singulars = append(singulars, w[:n-2]) }
+      for sg in singulars {
+        if !h.is.singular_noun(word(sg)) { continue }
+        k := len(sg)
+        pl := lookup(nouns, sg)
+        if pl != "" { add(pl) }
+        if text.has_suffix(sg, "y") && plural(sg[:k-1] + "ies") { add(sg[:k-1] + "ies") }
+        if text.has_suffix(sg, "fe") && plural(sg[:k-2] + "ves") { add(sg[:k-2] + "ves") }
+        if text.has_suffix(sg, "f") && plural(sg[:k-1] + "ves") { add(sg[:k-1] + "ves") }
+        if text.has_suffix(text.to_lower(sg), "o") && plural(sg + "es") { add(sg + "es") }
+      }
+    }
+
+    // Past verbs: `eated`, `runned`.
+    if ed {
+      lemmas := [w[:n-2], w[:n-1]]
+      if n >= 5 && w[n-3:n-2] == w[n-4:n-3] { lemmas = append(lemmas, w[:n-3]) }
+      for lem in lemmas {
+        if !h.is.verb_lemma(word(lem)) { continue }
+        pasts := lookup(verbs, lem)
+        if pasts == "" { continue }
+        for p in text.split(pasts, ",") { add(p) }
+      }
+    }
+
+    // Comparatives: `gooder`, `farer`.
+    if er {
+      key := w[:n-2]
+      if key == "good" || key == "well" {
+        add("better")
+      } else if key == "far" {
+        add("farther")
+        add("further")
+      } else if key == "bad" {
+        add("worse")
+      }
+    }
+
+    if len(found) == 0 { continue }
+    quoted := []
+    for f in found { quoted = append(quoted, "'" + f + "'") }
+    matches = append(matches, {begin: t.b, end: t.e, fix: h.match_case(found[0], w),
+      message: "Use the irregular form " + text.join(quoted, " or ") + " instead of '" + w + "'"})
+  }

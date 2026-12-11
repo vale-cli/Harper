@@ -1,0 +1,44 @@
+---
+# Hand-written from Harper's QuiteQuiet: `quiet` where `quite` was meant,
+# and the reverse.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "‘Quiet’ might be a typo here. It means ‘not noisy’ but you might be trying to say ‘quite’ (rather)."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  quiet_word := x.seq(x.word("quiet"), x.ws(), x.kind(func(t) {
+    return (is.adjective(t) || is.adverb(t) || is.verb(t)) && !is.noun(t) && !is.preposition(t) &&
+      !is.conjunction(t) && !text.contains("|here|there|too|already|lately|", "|" + text.to_lower(t.t) + "|")
+  }))
+  contraction := x.seq(x.kind(func(t) {
+    if !is.verb(t) || !is.apostrophized(t) { return false }
+    lw := text.to_lower(t.t)
+    return text.has_suffix(lw, "n't") || text.has_suffix(lw, "n’t")
+  }), x.ws(), x.word("quiet"))
+  adverb_quite := x.seq(x.kind(func(t) {
+    return is.adverb(t) && !text.contains("|actually|never|not|probably|really|generally|", "|" + text.to_lower(t.t) + "|")
+  }), x.ws(), x.word("quite"))
+  e := x.any_of(quiet_word, contraction, adverb_quite)
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)qui(?:et|te)"}, func(m) {
+    lw := text.to_lower(m.text)
+    first := m.toks[m.s]
+    last := m.toks[m.e-1]
+    if text.has_suffix(lw, "quite") {
+      return {begin: last.b, end: last.e, fix: h.match_case("quiet", last.t),
+        message: "‘Quite’ might be a typo here. It means ‘rather’ but you might be trying to say ‘quiet’ (not noisy)."}
+    }
+    if text.has_prefix(lw, "quiet") { return {begin: first.b, end: first.e, fix: h.match_case("quite", first.t)} }
+    if text.has_suffix(lw, "quiet") { return {begin: last.b, end: last.e, fix: h.match_case("quite", last.t)} }
+    return undefined
+  })

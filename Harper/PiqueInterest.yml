@@ -1,0 +1,35 @@
+---
+# Hand-written from Harper's PiqueInterest: `peak` or `peek` someone's interest.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `pique`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.set("peak", "peaked", "peek", "peeked", "peeking", "peaking"),
+    x.ws(),
+    x.kind(func(t) { return is.non_plural_nominal(t) || is.possessive_determiner(t) }),
+    x.ws(),
+    x.word("interest"))
+  correct := {peak: "pique", peek: "pique", peeked: "piqued", peaked: "piqued", peaking: "piquing", peeking: "piquing"}
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    first := m.toks[m.s]
+    word := text.to_lower(first.t)
+    fix := correct[word]
+    return {
+      begin: first.b, end: first.e,
+      fix: h.match_case(fix, first.t),
+      message: "Did you mean `" + fix + "` instead of `" + word + "`?"
+    }
+  })

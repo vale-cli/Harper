@@ -1,0 +1,28 @@
+---
+# Hand-written from Harper's SafeToSave: `safe` after a modal verb, where the
+# verb `save` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The word `safe` is an adjective. Did you mean the verb `save`?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.longest(
+    x.seq(x.modal(), x.ws(), x.upos("ADV"), x.ws(), x.word("safe"), x.ws(), x.unless(x.set("to"))),
+    x.seq(x.modal(), x.ws(), x.word("safe"), x.ws(), x.unless(x.set("to"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    for i := m.s; i < m.e; i++ {
+      t := m.toks[i]
+      if text.to_lower(t.t) == "safe" { return {begin: t.b, end: t.e, fix: "save"} }
+    }
+    return undefined
+  })

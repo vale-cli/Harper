@@ -1,0 +1,21 @@
+---
+# Hand-written from Harper's BoringWords: words too worn to hold a reader.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This is a boring word. Try something a little more exotic."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(x.exact("very"), x.exact("interesting"), x.exact("several"), x.exact("most"), x.exact("many"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end,
+      message: "“" + m.text + "” is a boring word. Try something a little more exotic."}
+  })

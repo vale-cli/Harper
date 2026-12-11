@@ -1,0 +1,39 @@
+---
+# Hand-written from Harper's Oxymorons: phrases that contradict themselves,
+# such as `amateur expert`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This phrase is an oxymoron."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.any_of(
+    x.phrase("advancing backwards"),
+    x.phrase("alludes explicitly to"),
+    x.phrase("amateur expert"),
+    x.phrase("build down"),
+    x.phrase("completely obsolescent"),
+    x.phrase("conspicuous absence"),
+    x.phrase("exact estimate"),
+    x.phrase("explicitly alludes to"),
+    x.phrase("found missing"),
+    x.phrase("generally always"),
+    x.phrase("increasingly less"),
+    x.phrase("intense apathy"),
+    x.phrase("mandatory choice"),
+    x.phrase("nonworking mother"),
+    x.phrase("organized mess"),
+    x.phrase("standard Option"),
+    x.phrase("totally obsolescent"),
+    x.phrase("usually always"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, message: "'" + m.text + "' is an oxymoron."}
+  })

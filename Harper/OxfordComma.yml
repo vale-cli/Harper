@@ -1,0 +1,60 @@
+---
+# Hand-written from Harper's OxfordComma: a list of three or more with no
+# comma before its `and`, `or`, or `nor`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "An Oxford comma is necessary here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  item := x.longest(
+    x.seq(x.is("determiner"), x.ws(), x.is("nominal")),
+    x.is("nominal"))
+  e := x.seq(
+    x.one_or_more(x.seq(item, x.is("comma"), x.ws())),
+    item, x.ws(), x.set("and", "or", "nor"), x.ws(), item)
+  e = h.ready(e)
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)\\b(?:and|or|nor)\\b") {
+    n := len(toks)
+    from := 0
+    for from < n {
+      to := from
+      for to < n && !h.ends(toks[to]) { to++ }
+      if to < n { to++ }
+
+      // A sentence that opens with a preposition is read from its first comma.
+      lo := from
+      known := []
+      for i := from; i < to && len(known) < 2; i++ {
+        if toks[i].k == "w" && !h.is.oov(toks[i]) { known = append(known, toks[i]) }
+      }
+      if len(known) == 2 && h.is.preposition(known[0]) && h.is.likely_homograph(known[1]) {
+        lo = to
+        for i := from; i < to; i++ {
+          if h.is.comma(toks[i]) {
+            lo = i
+            break
+          }
+        }
+      }
+
+      for m in h.matches(e, toks, lo, to) {
+        for j := m[1] - 1; j >= m[0]; j-- {
+          if h.is.conjunction(toks[j]) {
+            t := toks[j-2]
+            matches = append(matches, {begin: t.b, end: t.e, fix: t.t + ","})
+            break
+          }
+        }
+      }
+      from = to
+    }
+  }

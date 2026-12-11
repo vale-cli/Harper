@@ -1,32 +1,69 @@
 ---
-# Hand-written from Harper's FleshOutVsFullFledged: `full-fledged` but `flesh
-# out`, and `pledge` belongs to neither.
-#
-# The generated rule was a matcher over every form of all three words; which
-# one is wrong depends on which pair the word landed in, and Harper decides
-# that in code. The two directions are written out here instead.
-#
-# After `full` or `fully` the word is `fledged`; before `out` it is `fleshed`.
-# `fledged` after `full` and `fleshed` before `out` are the correct forms and
-# are the ones left out of each list.
-#
-# Each swap also has to stay out of the other's way, or the correct pairings
-# get flagged. `fully fleshed out` is right, so the first stops before an
-# `out`; `full-fledged out-of-core` is right, so the second stops after a
-# `full`. Without those two the rule invented five findings on text that was
-# already correct.
+# Hand-written from Harper's FleshOutVsFullFledged: `full pledged`,
+# `fledged out` and other mixtures of `flesh out` and `full-fledged`.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
-message: "Did you mean the other word?"
+extends: script
+message: "Perhaps you're confusing `fully fledged` and `fleshed out`?"
 level: warning
-ignorecase: true
-matchcase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '(?<=\b(?:full|fully)[\s-])(?:fledge|flesh|fleshed|fleshes|fleshing|pledge|pledged|pledges|pledging)\b(?![\s-]+out\b)': "fledged"
-  '(?<!\b(?:full|fully)[\s-])\b(?:fledge|fledged|pledge|pledged)(?=[\s-]+out\b)': "fleshed"
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.opt(x.seq(x.set("full", "fully"), x.ws_h())),
+    x.set("fledge", "fledged", "fledges", "fledging", "flesh", "fleshed", "fleshes", "fleshing",
+      "pledge", "pledged", "pledges", "pledging"),
+    x.opt(x.seq(x.ws_h(), x.word("out"))))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    end := m.e
+    first := text.to_lower(toks[m.s].t)
+    full := first == "full" || first == "fully"
+    out := text.to_lower(toks[end-1].t) == "out"
+    if out && end < m.hi && is.hyphen(toks[end]) {
+      out = false
+      end -= 2
+    }
+    at := full ? m.s + 2 : m.s
+    v := toks[at]
+    last := v.t[len(v.t)-1:]
+    form := last == "d" ? "past" : (last == "s" ? "third" : (last == "g" ? "ing" : "lemma"))
+    low := text.to_lower(v.t)
+    verb := text.has_prefix(low, "fledg") ? "fledge" : (text.has_prefix(low, "flesh") ? "flesh" : "pledge")
+
+    seps := 0
+    for i := m.s + 1; i < end; i += 2 {
+      if is.hyphen(toks[i]) {
+        seps |= 1
+      } else if is.whitespace(toks[i]) {
+        seps |= 2
+      } else {
+        seps |= 4
+      }
+    }
+    if seps != 1 && seps != 2 { return undefined }
+
+    if full && !out && ((verb == "pledge" && (form == "lemma" || form == "past")) || (verb == "fledge" && form == "lemma")) {
+      lead := scope[toks[m.s].b:toks[m.s+1].e]
+      return {
+        begin: toks[m.s].b, end: toks[end-1].e, fix: h.match_case(lead + "fledged", lead),
+        message: "This idiom uses the word `fledged`."
+      }
+    }
+    if !full && out && verb != "flesh" {
+      fix := form == "lemma" ? "flesh" : (form == "past" ? "fleshed" : (form == "ing" ? "fleshing" : "fleshes"))
+      return {begin: v.b, end: v.e, fix: h.match_case(fix, v.t), message: "This idiom uses the word `flesh`."}
+    }
+    if full && form == "past" && ((verb != "flesh" && out) || (verb == "flesh" && !out)) {
+      return {begin: v.b, end: toks[end-1].e, fix: h.match_case("fledged", v.t)}
+    }
+    return undefined
+  })

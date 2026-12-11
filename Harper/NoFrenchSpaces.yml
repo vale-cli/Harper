@@ -1,0 +1,17 @@
+---
+# Hand-written from Harper's NoFrenchSpaces: two spaces after a sentence.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: existence
+message: 'French spaces are generally not recommended.'
+level: warning
+ignorecase: true
+nonword: true
+action:
+  name: replace
+  params:
+    - ' '
+tokens:
+  - '(?<=[.!?])[ \t]{2,}(?=\S)'

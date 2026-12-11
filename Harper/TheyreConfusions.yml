@@ -1,0 +1,41 @@
+---
+# Hand-written from Harper's TheyreConfusions: `over they're` for `over there`,
+# and a curly `they’re` before something owned.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean `there`?"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  normalized := func(s) {
+    for c in ["‘", "’", "ʼ", "＇"] { s = text.replace(s, c, "'", -1) }
+    return s
+  }
+  theyre := func(t) { return t.k == "w" && text.to_lower(normalized(t.t)) == "they're" }
+  curly := func(t) { return theyre(t) && normalized(t.t) != t.t }
+  owned := "|backpacks|patience|dog|proposal|laughter|ladder|apartment|mittens|answer|sketches|server|" +
+    "backup|evidence|garden|maps|team|past|needs|pawn|ability|return|hearing|house|coats|problems|" +
+    "understanding|new|"
+  possession := func(t) { return t.k == "w" && text.contains(owned, "|" + normalized(t.t) + "|") }
+  expr := h.ready(x.seq(x.word("over"), x.ws(), x.kind(theyre)))
+  expr2 := h.ready(x.seq(x.kind(curly), x.ws(), x.kind(possession)))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("there", t.t)}
+  })
+  taken := {}
+  for f in matches { taken[string(f.begin)] = true }
+  their := h.lint(scope, expr2, {anchor: "(?i)they[‘’ʼ＇]re"}, func(m) {
+    t := m.toks[m.s]
+    if !is_undefined(taken[string(t.b)]) { return undefined }
+    return {begin: t.b, end: t.e, fix: h.match_case("their", t.t), message: "Did you mean `their`?"}
+  })
+  if len(their) > 0 { matches = append(matches, their...) }

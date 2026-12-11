@@ -1,0 +1,36 @@
+---
+# Hand-written from Harper's LongSentences: a sentence of more than 40 words.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This sentence is more than 40 words long."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+  toks := h.tokens(scope)
+  n := len(toks)
+  first := undefined
+  count := 0
+  for i := 0; i < n; i++ {
+    t := toks[i]
+    if t.k == "w" {
+      count++
+      if is_undefined(first) { first = t }
+    }
+    if h.ends(t) || i == n - 1 {
+      if count > 40 {
+        matches = append(matches, {
+          begin: first.b, end: t.e,
+          message: "This sentence is " + string(count) + " words long."
+        })
+      }
+      first = undefined
+      count = 0
+    }
+  }

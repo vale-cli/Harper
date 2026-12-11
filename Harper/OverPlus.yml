@@ -1,26 +1,45 @@
 ---
 # Hand-written from Harper's OverPlus: `over 20 plus` says "more than" twice.
 #
-# The generated rule keyed on the punctuation in its examples.
-#
-# `plus` is matched in lower case and title case but not as `PLUS`, which
-# Harper excludes outright -- an all-caps PLUS is a product name far more often
-# than it is this mistake.
-#
-# Reported without a fix: Harper drops one word or the other, and choosing is
-# the writer's.
-#
-# Three things after `plus` rule it out, all of them Harper leaves alone: a
-# hyphen ("over one million Plus-linked ATMs"), the word `size` ("Over 50
-# plus size outfits", where the count and the compound are separate), and a
-# digit ("over one plus 9", a phone).
-#
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: existence
+extends: script
 message: "It's redundant to use both `over` and `plus`."
-level: warning
-nonword: true
-tokens:
-  - '\b[Oo]ver\s+(?:[0-9][0-9,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:\s+(?:thousand|million|billion))?\s+[Pp]lus\b(?!-)(?!\s+(?:size|sized|[0-9]))'
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  tens := x.set("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+  units := x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+  spelled := x.longest(
+    x.set("one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+      "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+      "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+      "eighty", "ninety", "zero"),
+    x.seq(tens, x.any_of(x.is("hyphen"), x.ws()), units))
+  e := x.but_not(
+    x.seq(x.word("over"), x.ws(),
+      x.any_of(spelled, x.number()),
+      x.opt(x.seq(x.ws(), x.set("thousand", "million", "billion"))),
+      x.any_of(
+        x.but_not(x.seq(x.ws(), x.word("plus")), x.exact("PLUS")),
+        x.punct("+"))),
+    x.seq(x.any(), x.any(), x.word("one")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.e < m.hi && is.hyphen(toks[m.e]) { return undefined }
+    if m.e + 1 < m.hi && is.whitespace(toks[m.e]) {
+      w := text.to_lower(toks[m.e+1].t)
+      if w == "innings" || w == "size" { return undefined }
+    }
+    // The first fix keeps `over` and drops the plus.
+    keep := toks[m.e-1].k == "w" ? m.e - 3 : m.e - 2
+    return {begin: m.begin, end: m.end, fix: h.match_case(scope[m.begin:toks[keep].e], m.text)}
+  })

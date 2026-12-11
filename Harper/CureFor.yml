@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's CureFor: `cure against`, where the pairing is
+# `cure for`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Prefer `cure for` when describing a treatment target."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.derived("cure"), x.ws(), x.word("against"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.e-1]
+    return {begin: t.b, end: t.e, fix: h.match_case("for", t.t)}
+  })

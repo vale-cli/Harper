@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's MissingPreposition: a noun, an auxiliary, an
+# adjective and a noun with no preposition between the last two.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "You may be missing a preposition here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  nom := x.upos("NOUN", "PRON", "PROPN")
+  e := x.seq(
+    x.longest(x.start(), x.seq(x.is("non_quantifier_determiner"), x.ws())),
+    nom, x.ws(), x.upos("AUX"), x.ws(), x.upos("ADJ"), x.ws(), nom,
+    x.opt(x.any()), x.opt(x.any()))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    if h.pos(m.toks, m.e-1) == "ADP" { return undefined }
+    return {begin: m.toks[m.s+2].b, end: m.toks[m.s+3].e}
+  })

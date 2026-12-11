@@ -1,0 +1,37 @@
+---
+# Hand-written from Harper's NakedEye: `visible from the naked eye`, where the
+# idiom takes `to`, `with` or `by`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This idiom usually requires a different preposition."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(
+    x.opt(x.seq(
+      x.set("hide", "hides", "hid", "hidden", "hiding", "keep", "keeps", "kept", "keeping"),
+      x.ws(),
+      x.opt(x.seq(
+        x.opt(x.seq(
+          x.kind(func(t) { return is.determiner(t) || is.adjective(t) || is.oov(t) }),
+          x.ws())),
+        x.is("noun"), x.ws())))),
+    x.is("preposition"), x.ws(), x.word("the"), x.ws(), x.word("naked"), x.ws(), x.set("eye", "eyes"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    count := m.e - m.s
+    if count != 7 && count != 9 && count != 11 && count != 13 { return undefined }
+    prep := m.toks[m.e-7]
+    // `hide from the naked eye` is the one place `from` belongs.
+    if text.to_lower(prep.t) != "from" || count > 7 { return undefined }
+    return {begin: prep.b, end: prep.e, fix: h.match_case("to", prep.t)}
+  })

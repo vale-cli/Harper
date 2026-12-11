@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's Misspell: `miss spell` and its inflections.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Write `misspell` and its inflections as a single word."
+level: error
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.set("miss"), x.ws_h(), x.set("spell", "spelled", "spelling", "spells", "spellings"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    fix := "mis" + text.to_lower(m.toks[m.e-1].t)
+    return {begin: m.begin, end: m.end, fix: h.match_case(fix, m.text)}
+  })

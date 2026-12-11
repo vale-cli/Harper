@@ -1,0 +1,23 @@
+---
+# Hand-written from Harper's OutOfTheWindow: `out of the window`, where American
+# English says `out the window`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "If this is the idiom about abandoning a plan, it's more usual to leave out `of` in American English"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.word("out"), x.opt(x.seq(x.ws(), x.word("of"))), x.ws(), x.word("the"), x.ws(), x.word("window"))
+  e = h.ready(e)
+script: |
+  // Harper's span is `of` and the space before it.
+  matches := h.lint(scope, e, {anchor: "(?i)window"}, func(m) {
+    if m.e - m.s != 7 { return undefined }
+    return {begin: m.toks[m.s+1].b, end: m.toks[m.s+2].e}
+  })

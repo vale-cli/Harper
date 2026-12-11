@@ -1,0 +1,31 @@
+---
+# Hand-written from Harper's ExceptOf: `except of` for `except for` or
+# `exception of`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `except for` instead of `except of`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.phrase("except of")
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    toks := m.toks
+    if m.e + 1 < m.hi && h.is.whitespace(toks[m.e]) && text.to_lower(toks[m.e+1].t) == "course" { return undefined }
+    if m.s - 2 >= m.lo && h.is.whitespace(toks[m.s-1]) &&
+      text.contains("|the|notable|possible|", "|" + text.to_lower(toks[m.s-2].t) + "|") {
+      t := toks[m.s]
+      return {begin: t.b, end: t.e, fix: h.match_case("exception", t.t),
+        message: "This usage requires the noun 'exception'. Use 'exception of' instead of 'except of'"}
+    }
+    t := toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: h.match_case("for", t.t)}
+  })

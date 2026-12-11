@@ -1,0 +1,42 @@
+---
+# Hand-written from Harper's AdjectiveOfA: `too big of a`, where `of` is
+# not needed.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The word `of` is not needed here."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  is := h.is
+  good := "|bad|big|good|large|long|vague|"
+  context := "|as|how|that|this|too|"
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "(?i)\\bof\\s+an?\\b") {
+    n := len(toks)
+    for i := 0; i + 4 < n; i++ {
+      adj := toks[i]
+      if !is.adjective(adj) { continue }
+      w := text.to_lower(adj.t)
+      if !text.contains(good, "|" + w + "|") {
+        if i < 2 || !is.whitespace(toks[i-1]) || toks[i-2].k != "w" { continue }
+        if !text.contains(context, "|" + text.to_lower(toks[i-2].t) + "|") { continue }
+      }
+      if w == "much" || w == "part" { continue }
+      if text.has_suffix(w, "er") || text.has_suffix(w, "st") { continue }
+      if text.has_suffix(w, "ing") && (is.noun(adj) || is.verb(adj)) { continue }
+      of := toks[i+2]
+      a := toks[i+4]
+      if !is.whitespace(toks[i+1]) || of.k != "w" || text.to_lower(of.t) != "of" { continue }
+      if !is.whitespace(toks[i+3]) || a.k != "w" { continue }
+      la := text.to_lower(a.t)
+      if la != "a" && la != "an" { continue }
+      matches = append(matches, {begin: adj.b, end: a.e, fix: adj.t + toks[i+1].t + a.t})
+    }
+  }

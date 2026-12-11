@@ -1,0 +1,27 @@
+---
+# Hand-written from Harper's Theres: `their's` where `there's` was meant.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `there's`—the contraction of “there is”—for this construction."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.word("their's"), x.ws(), x.kind(func(t) {
+    if is.determiner(t) || is.quantifier(t) { return true }
+    w := text.to_lower(t.t)
+    return w == "no" || w == "enough"
+  }))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    first := m.toks[m.s]
+    return {begin: first.b, end: first.e, fix: h.match_case("there's", first.t)}
+  })

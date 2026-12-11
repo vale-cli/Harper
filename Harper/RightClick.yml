@@ -1,0 +1,22 @@
+---
+# Hand-written from Harper's RightClick: `right click` without its hyphen.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Hyphenate this mouse command."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.set("right", "left", "middle"), x.ws(), x.derived("click"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    a := m.toks[m.s]
+    b := m.toks[m.e-1]
+    return {begin: a.b, end: b.e, fix: h.match_case(a.t + "-" + b.t, scope[a.b:b.e])}
+  })

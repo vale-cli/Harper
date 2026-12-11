@@ -1,0 +1,18 @@
+---
+# Hand-written from Harper's ExpandPeople: `ppl`, to be written `people`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `people` instead of `ppl`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  expr := h.ready(h.x.exact("ppl"))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: h.match_case("people", m.text)}
+  })

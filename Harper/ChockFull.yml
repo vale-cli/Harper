@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's ChockFull: `chalk full`, `choke-full` and other
+# soundalikes of `chock-full`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The standard term is \"chock-full\"."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.set("chalk", "choke", "chocked", "chucked", "choked"),
+    x.any_of(x.ws(), x.punct("-")),
+    x.word("full"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    spaced := h.is.whitespace(m.toks[m.s+1])
+    return {begin: m.begin, end: m.end, fix: h.match_case("chock-full", m.text),
+      message: "The standard term is \"chock-full\"" + (spaced ? ", and it should be hyphenated" : "") + "."}
+  })

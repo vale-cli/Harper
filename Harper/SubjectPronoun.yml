@@ -1,0 +1,20 @@
+---
+# Hand-written from Harper's SubjectPronoun: `me and X` opening a clause.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Put the other person first and use `I` in this compound subject."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(x.start(), x.word("me"), x.ws(), x.word("and"), x.ws(), x.is("proper_noun"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    return {begin: m.begin, end: m.end, fix: m.toks[m.e-1].t + " and I"}
+  })

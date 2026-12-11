@@ -1,0 +1,58 @@
+---
+# Hand-written from Harper's HelpedPast: a past form after `helped`, where the
+# base form belongs.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use the base form of the verb after \"helped\"."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  irregular := "|arose=arise|awoke=awake|bore=bear|became=become|began=begin|bent=bend|bet=bet|bade=bid|bound=bind|bit=bite|bled=bleed|blew=blow|broke=break|bred=breed|brought=bring|built=build|burst=burst|bought=buy|caught=catch|chose=choose|came=come|cost=cost|cut=cut|dug=dig|dove=dive|did=do|drank=drink|drove=drive|ate=eat|fell=fall|fed=feed|felt=feel|fought=fight|found=find|flew=fly|forgot=forget|forwent=forgo|froze=freeze|got=get|gave=give|went=go|grew=grow|had=have|heard=hear|hit=hit|held=hold|hurt=hurt|input=input|kept=keep|knelt=kneel|knew=know|laid=lay|led=lead|left=leave|lent=lend|let=let|lay=lie|lit=light|lost=lose|made=make|meant=mean|met=meet|mistook=mistake|output=output|overtook=overtake|overthrew=overthrow|overwound=overwind|overwrote=overwrite|partook=partake|paid=pay|put=put|read=read|redid=redo|remade=remake|reread=reread|reset=reset|rode=ride|rang=ring|rose=rise|ran=run|saw=see|sold=sell|sent=send|set=set|sewed=sew|shook=shake|shed=shed|shone=shine|shod=shoe|shot=shoot|showed=show|shrank=shrink|shut=shut|sang=sing|sank=sink|sat=sit|slew=slay|slept=sleep|slid=slide|slit=slit|spoke=speak|spent=spend|spun=spin|spat=spit|split=split|spread=spread|sprang=spring|stood=stand|stole=steal|stuck=stick|stung=sting|stank=stink|strode=stride|struck=strike|strung=string|swore=swear|swept=sweep|swelled=swell|swam=swim|swung=swing|took=take|taught=teach|tore=tear|thought=think|threw=throw|trod=tread|undid=undo|woke=wake|wore=wear|wove=weave|wept=weep|wet=wet|won=win|wound=wind|wrote=write|"
+  is_lemma := func(w) {
+    e := h.entry(w)
+    return !is_undefined(e) && (e.flags & (h.VERB | h.LEMMA)) == (h.VERB | h.LEMMA)
+  }
+  ends_with := func(w, c) { return len(w) > 0 && text.to_lower(w[len(w)-1:]) == c }
+  e := x.but_not(
+    x.seq(x.word("helped"), x.ws(), x.kind(func(t) {
+      return (is.verb_simple_past_form(t) || is.verb_past_form(t)) && !is.verb_lemma(t)
+    })),
+    x.seq(x.any(), x.any(), x.set("did", "got")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    v := m.toks[m.e-1]
+    w := v.t
+    found := []
+    if ends_with(w, "d") {
+      no_d := w[:len(w)-1]
+      if ends_with(no_d, "e") {
+        no_ed := no_d[:len(no_d)-1]
+        if is_lemma(no_ed) { found = append(found, no_ed) }
+        if ends_with(no_ed, "i") && is_lemma(no_ed[:len(no_ed)-1] + "y") {
+          found = append(found, no_ed[:len(no_ed)-1] + "y")
+        }
+        if len(no_ed) > 0 && !text.contains("aeiou", text.to_lower(no_ed[len(no_ed)-1:])) &&
+          is_lemma(no_ed[:len(no_ed)-1]) {
+          found = append(found, no_ed[:len(no_ed)-1])
+        }
+      }
+      if is_lemma(no_d) { found = append(found, no_d) }
+    }
+    key := "|" + text.to_lower(w) + "="
+    at := text.index(irregular, key)
+    if at >= 0 {
+      rest := irregular[at+len(key):]
+      found = append(found, rest[:text.index(rest, "|")])
+    }
+    if len(found) == 0 { return undefined }
+    return {begin: v.b, end: v.e, fix: h.match_case(found[0], w)}
+  })

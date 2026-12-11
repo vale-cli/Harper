@@ -11,6 +11,3 @@
 # Harper's tests, and line numbers move when those change.
 #
 # rule <TAB> example <TAB> why
-Harper.ItsPossessive	FYI, USL is changing it's tact internally about MLS II teams.	`changing it's tact` wants the possessive. Harper reports the eggcorn here (`tact` -> `tack`) and makes no `it's` finding of its own; ours is right, so narrowing the rule to agree would only make the port worse.
-Harper.ItsPossessive	FYI, USL is changing it's tack internally about MLS II teams.	The same sentence with the eggcorn corrected, and the same possessive. Harper reports nothing at all on this line.
-Harper.FallBelow	Speeding Bike Collides with Railing, 3 Riders Fall 40 Feet Below in Visakhapatnam.	`fall 40 feet below` is the redundancy the rule exists for, and Harper's own message asks for it to be dropped or given something to be below. Harper stays quiet only because its chain requires `below` to end the sentence or be followed by `and`, which is a limit of the pattern rather than a judgement about the sentence.

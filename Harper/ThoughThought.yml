@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's ThoughThought: `though` where `thought` was
+# meant, as in `I though that`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Is this a typo for `thought`?"
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.kind(func(t) { return h.is.subject_pronoun(t) && !h.is.object_pronoun(t) }),
+    x.ws(), x.word("though"), x.ws(),
+    x.any_of(x.is("subject_pronoun"), x.word("that")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: h.match_case("thought", t.t)}
+  })

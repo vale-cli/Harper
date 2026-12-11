@@ -1,0 +1,24 @@
+---
+# Hand-written from Harper's FullToTheBrim: `full to the brim of`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct preposition with this idiom is 'with', not 'of'"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  any := x.any()
+  e := x.but_not(
+    x.seq(x.set("full", "filled"), x.ws(), x.words("to", "the", "brim", "of")),
+    x.seq(any, any, any, any, any, any, any, any, any, x.ws(), x.word("the")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    of := m.toks[m.e-1]
+    return {begin: of.b, end: of.e, fix: h.match_case("with", of.t)}
+  })

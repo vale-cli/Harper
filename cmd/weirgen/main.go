@@ -32,25 +32,10 @@ import (
 // a noun; naming its model has them read the same way.
 var taggerModel string
 
-// defaultOff names weir rules the port does not emit.
-//
-// rustgen carries the same list for the linters written in Rust; a rule can be
-// defined in either place, so both generators need it. ExpandWith is here
-// rather than there because it is a .weir rule -- it was added to rustgen's
-// list first and went on being generated, which is the failure this comment
-// exists to prevent.
-//
-// The reason to skip it is the one in rustgen: measured over the corpus it
-// reproduces none of Harper's findings and invents three.
-var defaultOff = map[string]bool{
-	"ExpandWith": true,
-}
-
 // noisyVariant names members of a numbered family the port does not emit.
 //
-// rustgen carries the same list and the same reason: a family splits one rule
-// across phrase lengths, and a single length can invent more than it
-// reproduces while its siblings are clean. TomorrowPossessiveModifier2
+// A family splits one rule across phrase lengths, and a single length can
+// invent more than it reproduces while its siblings are clean. TomorrowPossessiveModifier2
 // reproduces nothing and invents one.
 var noisyVariant = map[string]bool{
 	"TomorrowPossessiveModifier2": true,
@@ -95,6 +80,7 @@ func main() {
 
 	var (
 		written int
+		scripts int
 		skipped = map[string][]string{}
 	)
 
@@ -124,13 +110,27 @@ func main() {
 				continue
 			}
 
-			if handWritten[rule.Name] || defaultOff[rule.Name] {
+			if handWritten[rule.Name] {
 				continue
 			}
 
 			c, reason := compile(rule)
-			if c == nil {
-				skipped[reason] = append(skipped[reason], g.name+"/"+rule.Name)
+			if c == nil || len(c.seqs) > 0 {
+				// What a phrase list cannot say, the matcher can.
+				name := rule.Name
+				if len(g.paths) > 1 {
+					name = g.name + rule.Name
+				}
+				yaml, serr := renderScript(name, rule)
+				if serr != nil {
+					if c == nil {
+						reason = serr.Error()
+					}
+					skipped[reason] = append(skipped[reason], g.name+"/"+rule.Name)
+					continue
+				}
+				emit(name, yaml)
+				scripts++
 				continue
 			}
 			compiled = append(compiled, c)
@@ -209,7 +209,7 @@ func main() {
 		}
 	}
 
-	fmt.Printf("%d rules compiled, %d skipped\n\n", written, total(skipped))
+	fmt.Printf("%d rules compiled, %d of them scripts, %d skipped\n\n", written, scripts, total(skipped))
 	fmt.Println("skipped, by reason:")
 	for _, reason := range sortedKeys(skipped) {
 		names := skipped[reason]

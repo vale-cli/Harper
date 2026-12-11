@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's OnesOwnAccord: `on` where the idiom is `of one's
+# own accord`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The correct preposition is `of`."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  e := x.seq(
+    x.word("on"), x.ws(),
+    x.set("my", "our", "your", "his", "her", "its", "their", "one's", "it's", "ones", "there",
+      "they're", "theyre"),
+    x.ws(), x.word("own"), x.ws(), x.set("accord", "accords"))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: "(?i)accord"}, func(m) {
+    on := m.toks[m.s]
+    return {begin: on.b, end: on.e, fix: h.match_case("of", on.t)}
+  })

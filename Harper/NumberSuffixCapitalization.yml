@@ -1,0 +1,26 @@
+---
+# Hand-written from Harper's NumberSuffixCapitalization: `2ND` for `2nd`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "This suffix should be lowercase"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+script: |
+  matches := []
+  for toks in h.paragraphs(scope, "[0-9](?:[Ss]T|S[Tt]|[Nn]D|N[Dd]|[Rr]D|R[Dd]|[Tt]H|T[Hh])") {
+    for t in toks {
+      if t.k != "n" || len(t.t) < 3 { continue }
+      suffix := t.t[len(t.t)-2:]
+      lower := text.to_lower(suffix)
+      if suffix != lower && text.contains("|st|nd|rd|th|", "|" + lower + "|") {
+        matches = append(matches, {begin: t.e - 2, end: t.e, fix: lower})
+      }
+    }
+  }

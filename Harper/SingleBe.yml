@@ -1,0 +1,64 @@
+---
+# Hand-written from Harper's SingleBe: two forms of `be` in a row, the
+# first perhaps contracted.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Drop the repeated verb form so only one instance of `be` remains."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  upper_first := func(s) {
+    for c in s {
+      r := string(c)
+      return r != text.to_lower(r)
+    }
+    return false
+  }
+  // apostrophe is where a word's last apostrophe starts and ends.
+  apostrophe := func(s) {
+    a := text.last_index(s, "'")
+    b := text.last_index(s, "’")
+    if a < 0 && b < 0 { return undefined }
+    return a > b ? [a, a + 1] : [b, b + len("’")]
+  }
+  proper_possessive := func(t) { return is.possessive_nominal(t) && is.proper_noun(t) }
+  contraction := func(t) {
+    if t.k != "w" || proper_possessive(t) { return false }
+    at := apostrophe(t.t)
+    if is_undefined(at) { return false }
+    base := t.t[:at[0]]
+    if upper_first(base) && is.nominal(t) && !is.pronoun(t) { return false }
+    if text.to_lower(base) == "let" { return false }
+    suffix := text.to_lower(t.t[at[1]:])
+    return (suffix == "s" || suffix == "re" || suffix == "m") && at[0] > 0
+  }
+  be_like := x.any_of(x.inflection_of_be(), x.derived("be"))
+  e := x.seq(x.any_of(be_like, x.kind(contraction)), x.ws(), be_like)
+  progressive := func(t) { return is.verb(t) && (h.flags(t) & (h.PROG | h.PP)) != 0 }
+  past := func(t) { return is.verb(t) && (h.flags(t) & (h.PAST | h.PRETERITE)) != 0 }
+  anchor := "(?i)(?:\\b(?:be|am|is|are|was|were|been|being|ain['’]?t|(?:is|are|was|were)n['’]?t)\\b|['’](?:s|re|m)\\b)"
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {anchor: anchor}, func(m) {
+    first := m.toks[m.s]
+    second := m.toks[m.e-1]
+    if proper_possessive(first) { return undefined }
+    if is.possessive_nominal(first) && upper_first(first.t) { return undefined }
+    if progressive(first) || progressive(second) { return undefined }
+    at := apostrophe(first.t)
+    if !is_undefined(at) {
+      base := first.t[:at[0]]
+      common := text.contains("|i|we|they|you|he|she|it|that|there|", "|" + text.to_lower(base) + "|")
+      if upper_first(base) && !is.pronoun(first) && !common { return undefined }
+    }
+    if past(first) && past(second) { return undefined }
+    return {begin: m.toks[m.s+1].b, end: second.e}
+  })

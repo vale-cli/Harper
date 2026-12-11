@@ -1,0 +1,81 @@
+---
+# Hand-written from Harper's PluralDecades: a plural decade with an
+# apostrophe before its `s`, as in `the 1980's`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Plural decades do not use an apostrophe before the `s`"
+level: warning
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+  e := x.seq(x.is("cardinal_number"), x.is("apostrophe"), x.word("s"))
+  one_of := func(t, list) {
+    return !is_undefined(t) && t.k == "w" && text.contains(list, "|" + text.to_lower(t.t) + "|")
+  }
+  periods := "|early|mid|late|"
+  sep := func(t) { return !is_undefined(t) && (is.whitespace(t) || is.hyphen(t)) }
+  space := func(t) { return !is_undefined(t) && is.whitespace(t) }
+  plus := func(t) { return !is_undefined(t) && t.k == "p" && t.t == "+" }
+  word := func(t, w) { return !is_undefined(t) && t.k == "w" && text.to_lower(t.t) == w }
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {sentences: true, anchor: "[0-9]0['’]s"}, func(m) {
+    toks := m.toks
+    decade := toks[m.s].t
+    suffix := toks[m.s+2].t
+    if (len(decade) != 2 && len(decade) != 4) || decade[len(decade)-1:] != "0" { return undefined }
+    // pre(1) is the token just before the match; post(0) the one just after.
+    pre := func(k) { return m.s - k >= m.lo ? toks[m.s-k] : undefined }
+    post := func(k) { return m.e + k < m.hi ? toks[m.e+k] : undefined }
+
+    if len(decade) == 4 {
+      before := sep(pre(1)) && !is_undefined(pre(2)) && pre(2).k == "w"
+      after := sep(post(0)) && !is_undefined(post(1)) && post(1).k == "w"
+      mistake := false
+      if before && one_of(pre(2), periods) {
+        mistake = true
+      } else if before && is.hyphen(pre(1)) {
+        mistake = false
+      } else if after && word(post(1), "style") {
+        mistake = true
+      } else if before && word(pre(2), "the") {
+        mistake = space(pre(3)) && !is_undefined(pre(4)) && is.preposition(pre(4))
+      }
+      if !mistake { return undefined }
+      return {begin: m.begin, end: m.end, fix: decade + suffix}
+    }
+
+    // "d" for a decade, "a" for an age range, "n" for no mistake, "" when unsure.
+    judge := func() {
+      p1 := pre(1)
+      p2 := pre(2)
+      if space(p1) && !is_undefined(p2) {
+        if word(p2, "the") && space(pre(3)) && !is_undefined(pre(4)) && is.preposition(pre(4)) { return "d" }
+        if is.possessive_determiner(p2) { return "a" }
+        if decade == "10" && one_of(p2, "|windows|xcode|android|") { return "n" }
+      }
+      if sep(p1) && one_of(p2, periods) {
+        if space(pre(3)) && !is_undefined(pre(4)) && is.possessive_determiner(pre(4)) { return "a" }
+        return "d"
+      }
+      if plus(p1) && decade == "20" && plus(p2) && word(pre(3), "c") { return "n" }
+      if sep(post(0)) && word(post(1), "style") { return "d" }
+      return ""
+    }
+    j := judge()
+    if j == "n" { return undefined }
+    out := {
+      begin: m.begin, end: m.end,
+      message: "To refer to a decade the apostrophe must be before the decade. To refer to an age range, use no apostrophe."
+    }
+    if j == "d" { out.fix = "'" + decade + suffix }
+    if j == "a" { out.fix = decade + suffix }
+    return out
+  })

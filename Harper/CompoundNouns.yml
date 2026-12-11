@@ -1,0 +1,122 @@
+---
+# Hand-written from Harper's CompoundNouns: `note book` where the closed
+# compound `notebook` is the noun.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean the closed compound noun?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  content := func(t) {
+    if t.k != "w" || len(t.t) < 2 || is.oov(t) { return false }
+    return (is.noun(t) || is.adjective(t) || is.verb(t) || is.adverb(t)) &&
+      !(is.determiner(t) || is.conjunction(t)) &&
+      (!is.preposition(t) || text.to_lower(t.t) == "bar")
+  }
+
+  // The closed compound, when it is a common noun and the open one is no word.
+  merged := func(a, b) {
+    if !is_undefined(h.entry(a.t + " " + b.t)) { return undefined }
+    closed := h.entry(a.t + b.t)
+    if is_undefined(closed) { return undefined }
+    f := closed.flags
+    if (f & h.NOUN) == 0 || (f & h.PROPER) != 0 { return undefined }
+    return a.t + b.t
+  }
+  split := x.tok(func(toks, i) {
+    if i + 2 >= len(toks) { return false }
+    a := toks[i]
+    m := toks[i+1]
+    b := toks[i+2]
+    if a.k != "w" || b.k != "w" { return false }
+    if !(is.whitespace(m) || is.hyphen(m)) { return false }
+    return !is_undefined(merged(a, b))
+  })
+  any := x.any()
+  c := x.kind(content)
+
+  det_adj := x.all(
+    x.seq(
+      x.kind(func(t) { return is.determiner(t) || (is.adjective(t) && text.to_lower(t.t) != "go") }),
+      x.ws(), c, x.ws(), x.but_not(c, x.inflection_of_be())),
+    x.seq(any, any, split))
+  before_aux := x.all(
+    x.seq(c, x.ws(), c, x.is("auxiliary_verb")),
+    x.seq(split, any, any, any, any))
+  possessive := x.all(
+    x.seq(x.is("possessive_nominal"), x.ws(), c, x.ws(), c),
+    x.seq(any, any, split))
+  det_adj = h.ready(det_adj)
+  before_aux = h.ready(before_aux)
+  possessive = h.ready(possessive)
+script: |
+  toks := h.tokens(scope)
+  n := len(toks)
+  found := []
+  // Each of Harper's three linters reads every chunk on its own.
+  scan := func(e, fn) {
+    from := 0
+    for from < n {
+      to := from
+      for to < n && !h.chunk_ends(toks[to]) { to++ }
+      if to < n { to++ }
+      for m in h.matches(e, toks, from, to) {
+        if m[1] - m[0] < 5 { continue }
+        r := fn(m[0])
+        if !is_undefined(r) { found = append(found, r) }
+      }
+      from = to
+    }
+  }
+  scan(det_adj, func(s) {
+    if text.to_lower(toks[s].t) == "that" { return undefined }
+    a := toks[s+2]
+    b := toks[s+4]
+    w := merged(a, b)
+    if is_undefined(w) { return undefined }
+    return {begin: a.b, end: b.e, fix: h.match_case(w, scope[a.b:b.e]),
+      message: "Did you mean the closed compound noun “" + w + "”?"}
+  })
+  scan(before_aux, func(s) {
+    a := toks[s]
+    b := toks[s+2]
+    w := merged(a, b)
+    if is_undefined(w) { return undefined }
+    return {begin: a.b, end: b.e, fix: h.match_case(w, scope[a.b:b.e]),
+      message: "The auxiliary verb “" + toks[s+4].t + "” implies the existence of the closed compound noun “" + w + "”."}
+  })
+  scan(possessive, func(s) {
+    p := text.replace(text.to_lower(toks[s].t), "’", "'", -1)
+    if p == "let's" || p == "that's" { return undefined }
+    a := toks[s+2]
+    b := toks[s+4]
+    w := merged(a, b)
+    if is_undefined(w) { return undefined }
+    return {begin: a.b, end: b.e, fix: w,
+      message: "The possessive noun implies ownership of the closed compound noun “" + w + "”."}
+  })
+
+  // Of findings that overlap, the first one stands.
+  for i := 1; i < len(found); i++ {
+    for j := i; j > 0 && found[j].begin < found[j-1].begin; j-- {
+      tmp := found[j]
+      found[j] = found[j-1]
+      found[j-1] = tmp
+    }
+  }
+  matches := []
+  cur := 0
+  for f in found {
+    if f.begin < cur { continue }
+    cur = f.end
+    matches = append(matches, f)
+  }

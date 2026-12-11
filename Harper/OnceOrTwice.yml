@@ -1,0 +1,20 @@
+---
+# Hand-written from Harper's OnceOrTwice: `once a twice`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Did you mean “or”?"
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.words("once", "a", "twice"))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    t := m.toks[m.s+2]
+    return {begin: t.b, end: t.e, fix: h.match_case("or", t.t)}
+  })

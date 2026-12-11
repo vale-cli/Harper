@@ -1,0 +1,162 @@
+---
+# Hand-written from Harper's NounVerbConfusion: a noun where its verb
+# belongs, or the reverse (`advice`/`advise`, `effect`/`affect`).
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use `affect` for the verb meaning to influence; `effect` usually names the result."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  is := h.is
+
+  to_verb := {advice: "advise", belief: "believe", breath: "breathe", effect: "affect",
+    emphasis: "emphasize", intent: "intend", weight: "weigh"}
+  to_noun := {advise: "advice", believe: "belief", breathe: "breath", affect: "effect",
+    emphasize: "emphasis", intend: "intent", weigh: "weight"}
+  low := func(t) { return text.to_lower(t.t) }
+  among := func(list, w) { return text.contains(list, "|" + w + "|") }
+  upos := func(toks, i, tag) { return h.pos(toks, i) == tag }
+  // A word the tagger has no tag for passes.
+  tagged := func(toks, i, tags) {
+    if toks[i].k != "w" { return false }
+    g := h.pos(toks, i)
+    return g == "" || among(tags, g)
+  }
+
+  // A noun where the verb belongs.
+  nouns := x.set("advice", "belief", "breath", "effect", "emphasis", "intent", "weight")
+  basic := x.seq(
+    x.any_of(
+      x.set("he", "I", "it", "she", "they", "we", "who", "you"),
+      x.modal_with_errors(),
+      x.set("do", "don't", "dont"),
+      x.kind(func(t) { return is.frequency_adverb(t) && low(t) != "sometimes" }),
+      x.word("to")),
+    x.ws(), nouns)
+
+  // `effect` where `affect` belongs.
+  change_like := func(t) { return t.k == "w" && among("|change|changes|substitution|substitutions|", low(t)) }
+
+  // `affect` where `effect` belongs.
+  modal := "|cannot|"
+  for w in ["can", "can't", "could", "may", "might", "must", "shall", "shan't", "should", "will", "won't", "would", "ought", "dare"] {
+    modal += w + "|" + w + "n't|"
+  }
+  context := func(toks, i, noun_like, verb_like) {
+    t := toks[i]
+    if is.possessive_nominal(t) { return false }
+    if upos(toks, i, "ADV") { return false }
+    if !(t.k == "p" || is.preposition(t) || is.conjunction(t) || is.proper_noun(t) || is.verb(t) ||
+      is.adjective(t) || is.determiner(t) || is.noun(t)) { return false }
+    w := text.replace(low(t), "’", "'", -1)
+    take := among("|take|takes|taking|took|taken|", w)
+    if take { return true }
+    if upos(toks, i, "AUX") || is.auxiliary_verb(t) || (t.k == "w" && among(modal, w)) ||
+      among("|do|does|did|don't|dont|doesn't|doesnt|didn't|didnt|", w) { return false }
+    if !verb_like && upos(toks, i, "VERB") { return false }
+    if !noun_like && (is.noun(t) || is.proper_noun(t)) { return false }
+    return true
+  }
+  affect := x.set("affect", "affects")
+  expr := h.ready(x.longest(
+    x.seq(basic, x.is("punctuation")),
+    x.seq(basic, x.ws(), x.any_word()),
+    basic))
+  expr2 := h.ready(x.seq(
+    x.tok(func(toks, i) { return tagged(toks, i, "|PART|NOUN|PRON|PROPN|ADV|AUX|VERB|ADJ|") }),
+    x.ws(), x.set("effect", "effects"), x.ws(),
+    x.tok(func(toks, i) { return tagged(toks, i, "|ADV|AUX|PRON|PROPN|VERB|NUM|NOUN|INTJ|SCONJ|DET|ADJ|") }),
+    x.ows(),
+    x.opt(x.tok(func(toks, i) { return toks[i].k == "p" || tagged(toks, i, "|NOUN|") })),
+    x.ows()))
+  expr3 := h.ready(x.any_of(
+    x.seq(x.tok(func(toks, i) { return context(toks, i, false, true) }), x.ws(), affect, x.ws(),
+      x.upos("ADJ"), x.ws(), x.upos("NOUN")),
+    x.seq(x.tok(func(toks, i) { return context(toks, i, true, true) }), x.ws(), affect, x.ws(),
+      x.upos("PROPN", "INTJ", "ADP", "SCONJ")),
+    x.seq(x.tok(func(toks, i) { return context(toks, i, true, false) }), x.ws(), affect, x.ws(),
+      x.upos("AUX", "VERB")),
+    x.seq(x.tok(func(toks, i) { return context(toks, i, true, true) }), x.ws(), affect,
+      x.is("punctuation")),
+    x.seq(x.word("great"), x.ws(), affect)))
+  expr4 := h.ready(x.seq(x.upos("ADJ", "ADP"), x.ws(),
+    x.set("advise", "believe", "breathe", "affect", "emphasize", "intend", "weigh")))
+script: |
+  general := h.lint(scope, expr, {}, func(m) {
+    prev := m.toks[m.s]
+    is_to := low(prev) == "to"
+    if m.e - m.s > 4 {
+      next := m.toks[m.s+4]
+      if is.noun(next) && !is.proper_noun(next) && !is.preposition(next) &&
+        !among("|it|me|on|that|", low(next)) { return undefined }
+      if is_to && !is.determiner(next) { return undefined }
+    } else if is_to {
+      return undefined
+    }
+    noun := m.toks[m.s+2]
+    verb := to_verb[low(noun)]
+    return {begin: noun.b, end: noun.e, fix: h.match_case(verb, noun.t),
+      message: "`" + noun.t + "` is a noun, the verb should be `" + verb + "`."}
+  })
+  to_affect := h.lint(scope, expr2, {}, func(m) {
+    toks := m.toks
+    p := m.s
+    target := toks[m.s+2]
+    f := m.s + 4
+    first := toks[f]
+    g := undefined
+    for j := f + 1; j < m.e; j++ {
+      if !is.whitespace(toks[j]) { g = toks[j]; break }
+    }
+    if among("|take|takes|taking|took|taken|side|", low(toks[p])) { return undefined }
+    if upos(toks, f, "AUX") || is.linking_verb(first) { return undefined }
+    if among("|is|are|was|were|be|been|being|", low(first)) { return undefined }
+    if low(toks[p]) == "to" && change_like(first) { return undefined }
+    if upos(toks, f, "VERB") && (upos(toks, p, "NOUN") || upos(toks, p, "DET") || upos(toks, p, "ADJ") ||
+      (is.noun(toks[p]) && !upos(toks, p, "VERB") && !upos(toks, p, "AUX"))) { return undefined }
+    if upos(toks, p, "DET") || upos(toks, p, "ADJ") { return undefined }
+    if !is_undefined(g) && is.noun(g) && change_like(g) { return undefined }
+    lower := low(target)
+    if lower == "effects" && upos(toks, p, "VERB") { return undefined }
+    return {begin: target.b, end: target.e, fix: h.match_case(lower == "effect" ? "affect" : "affects", target.t)}
+  })
+  to_effect := h.lint(scope, expr3, {}, func(m) {
+    prev := m.toks[m.s]
+    target := m.toks[m.s+2]
+    if (is.pronoun(prev) || upos(m.toks, m.s, "PRON")) && !is.possessive_pronoun(prev) { return undefined }
+    return {begin: target.b, end: target.e,
+      fix: h.match_case(low(target) == "affect" ? "effect" : "effects", target.t),
+      message: "`affect` is usually a verb; use `effect` here for the result or outcome."}
+  })
+
+  // A verb where the noun belongs.
+  verbs := h.lint(scope, expr4, {}, func(m) {
+    adj := m.toks[m.s]
+    verb := m.toks[m.e-1]
+    if is.auxiliary_verb(adj) { return undefined }
+    if adj.t == "better" || adj.t == "best" { return undefined }
+    if adj.t == "sound" && verb.t == "affect" { return undefined }
+    noun := to_noun[low(verb)]
+    return {begin: verb.b, end: verb.e, fix: h.match_case(noun, verb.t),
+      message: "`" + verb.t + "` is a verb, the noun should be `" + noun + "`."}
+  })
+
+  // The first to report a word keeps it.
+  matches := []
+  seen := {}
+  for list in [general, to_affect, to_effect, verbs] {
+    for r in list {
+      key := string(r.begin)
+      if is_undefined(seen[key]) {
+        seen[key] = true
+        matches = append(matches, r)
+      }
+    }
+  }

@@ -1,0 +1,32 @@
+---
+# Hand-written from Harper's OneAndTheSame: `one in the same`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "The actual idiom is with the word `and`."
+level: suggestion
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  phrase := x.phrase("one in the same")
+  e := x.longest(
+    x.seq(x.set("are", "were"), x.ws(), phrase),
+    x.seq(phrase, x.ws(), x.word("as")))
+  e = h.ready(e)
+script: |
+  matches := h.lint(scope, e, {}, func(m) {
+    from := m.s + 2
+    to := m.e
+    if m.toks[m.e-1].t == "as" {
+      from = m.s
+      to = m.e - 2
+    }
+    if to <= from { return undefined }
+    b := m.toks[from].b
+    end := m.toks[to-1].e
+    return {begin: b, end: end, fix: h.match_case("one and the same", scope[b:end])}
+  })

@@ -1,0 +1,42 @@
+---
+# Hand-written from Harper's TransposedSpace: a space one letter early or late.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Is the space between these words one character out of place?"
+level: error
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  oov := x.is("oov")
+  has := func(w) { return w != "" && !is_undefined(h.entry(w)) }
+  expr := h.ready(x.any_of(x.seq(oov, x.ws(), oov)))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    w1 := m.toks[m.s].t
+    w2 := m.toks[m.e-1].t
+    // Where the last letter of the first word and the first of the second end.
+    cut1 := 0
+    for i, c in w1 { cut1 = i }
+    cut2 := len(w2)
+    for i, c in w2 {
+      if i > 0 {
+        cut2 = i
+        break
+      }
+    }
+    fix := ""
+    if has(w1[:cut1]) && has(w1[cut1:] + w2) {
+      fix = w1[:cut1] + " " + w1[cut1:] + w2
+    } else if has(w1 + w2[:cut2]) && has(w2[cut2:]) {
+      fix = w1 + w2[:cut2] + " " + w2[cut2:]
+    } else {
+      return undefined
+    }
+    return {begin: m.begin, end: m.end, fix: h.match_case(fix, m.text),
+      message: "Is the space between `" + w1 + "` and `" + w2 + "` one character out of place?"}
+  })
