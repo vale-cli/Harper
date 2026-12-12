@@ -16,7 +16,8 @@ head := "\\[(?:[A-Za-z0-9](?:-[A-Za-z0-9])?)+\\]" +
 	"|[ \\t]+|\\n+" +
 	"|[A-Za-z0-9]'?s\\b" +
 	"|0x[0-9A-Fa-f]+\\b|[12][0-9][0-9]0s\\b" +
-	"|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
+	"|[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?" +
+	"|\\*+"
 tail := "|[\\p{Latin}0-9][\\p{Latin}0-9'’]*" +
 	"|(?s:.)"
 xchars := "(?:[A-Za-z0-9$_.+!*'(),;/?:@&=#-]|%[0-9A-Fa-f][0-9A-Fa-f])"
@@ -90,6 +91,11 @@ same_case := func(s) {
 
 c0 := func(t) { return t[0:1] }
 
+// alnum reports whether c is an ASCII letter or digit.
+alnum := func(c) {
+	return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9")
+}
+
 // lex splits s, which begins `off` bytes into the scope, into raw tokens.
 lex := undefined
 lex = func(scope, s, off, re, raw) {
@@ -97,6 +103,20 @@ lex = func(scope, s, off, re, raw) {
 		t := m[0].text
 		b := off + m[0].begin
 		e := off + m[0].end
+		if t[0:1] == "*" {
+			// Vale hands a rule its text with each code span blanked to
+			// asterisks, and Harper will not lint code. A run that touches
+			// no letter or digit is taken for one; any other is the marks
+			// it looks like.
+			if !alnum(b > 0 ? scope[b-1:b] : "") && !alnum(e < len(scope) ? scope[e:e+1] : "") {
+				raw = append(raw, {k: "x", t: t, b: b, e: e})
+			} else {
+				for i := 0; i < len(t); i++ {
+					raw = append(raw, {k: "p", t: "*", b: b + i, e: b + i + 1})
+				}
+			}
+			continue
+		}
 		k := kind(t)
 		if k == "x" && text.contains(t, "://") {
 			cut := text.index(t, "://") + 3

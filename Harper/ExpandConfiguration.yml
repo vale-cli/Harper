@@ -5,7 +5,8 @@
 # after an underscore, so `DISABLE_LOCAL_CONFIG` and `addons_config` went
 # unreported -- and an identifier is exactly where the abbreviation turns up.
 # Asking for a non-letter on each side catches those and still leaves
-# `configured` alone.
+# `configured` alone. An apostrophe does not end a word for Harper, so
+# `config's` is left alone as well.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
@@ -19,7 +20,7 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<![A-Za-z])configs(?![A-Za-z])': "configurations"
-  '(?<![A-Za-z])confs(?![A-Za-z])': "configurations"
-  '(?<![A-Za-z])config(?![A-Za-z])': "configuration"
-  '(?<![A-Za-z])conf(?![A-Za-z])': "configuration"
+  '(?<![A-Za-z''’])configs(?![A-Za-z0-9]|[''’][A-Za-z])': "configurations"
+  '(?<![A-Za-z''’])confs(?![A-Za-z0-9]|[''’][A-Za-z])': "configurations"
+  '(?<![A-Za-z''’])config(?![A-Za-z0-9]|[''’][A-Za-z])': "configuration"
+  '(?<![A-Za-z''’])conf(?![A-Za-z0-9]|[''’][A-Za-z])': "configuration"

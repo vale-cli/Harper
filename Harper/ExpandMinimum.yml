@@ -1,11 +1,13 @@
 ---
 # Hand-written from Harper's ExpandMinimum: prose spells `minimum` out.
 #
-# Only the identifier case is ported. Harper's tokenizer breaks on the
-# underscore and so sees the `min` in `min_resources`; Vale keeps the
-# identifier whole, and a word boundary will not fall between a letter and an
-# underscore. A bare `min` is left to ExpandTimeShorthands, where it is the
-# unit of time rather than this word.
+# Harper reports every `min`, and so does this, the minutes in "5 min"
+# included: that reading is Harper's, and it offers `minimum` there too.
+#
+# This is by hand for the sake of where a word ends. Harper's tokenizer breaks
+# on an underscore and after a number, and so sees the `min` in
+# `min_resources` and in `5min`; a word boundary falls in neither place. It
+# does not break on an apostrophe, so `min's` is another word.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
@@ -19,4 +21,4 @@ nonword: true
 action:
   name: replace
 swap:
-  '(?<![A-Za-z])min(?=_)': "minimum"
+  '(?<![A-Za-z''’])min(?![A-Za-z0-9]|[''’][A-Za-z])': "minimum"
