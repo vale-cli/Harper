@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's LeftRightHand: `left hand` and `right hand` take
+# a hyphen before a noun -- "the left-hand side".
+#
+# The noun is whatever Harper's dictionary allows as one, not what its tagger
+# decides the word is here, so "his left hand by his right" is reported: `by`
+# has a noun sense. The finding is the space, which is what the hyphen replaces.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: script
+message: "Use a hyphen in `left-hand` or `right-hand` when modifying a noun."
+level: warning
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.seq(x.set("left", "right"), x.ws(), x.word("hand"), x.ws(), x.is("noun")))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    space := m.toks[m.s+1]
+    return {begin: space.b, end: space.e, fix: "-"}
+  })

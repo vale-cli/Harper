@@ -6,15 +6,34 @@
 # clauses and no inversion is wanted: "neither they nor I could figure it out",
 # "neither my tool nor I shall feel disrespected". It recognises that by what
 # sits in front of the `nor` -- a subject pronoun, or a possessive and a noun
-# -- and both are lookbehinds here.
+# -- and it asks its dictionary, so "not thou nor I can bear" is skipped too.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: existence
-message: "Invert the subject and the modal verb after `nor`."
+extends: script
+message: "After `nor`, the modal verb should come before the pronoun."
 level: warning
-ignorecase: true
-nonword: true
-tokens:
-  - '(?<!\b(?:i|we|you|he|she|it|they)\s)(?<!\b(?:my|your|his|her|its|our|their)\s\w+\s)\bnor(?!\s*\n\s*\n)\s+(?:i|we|you|he|she|it|they)(?!\s*\n\s*\n)\s+(?:can|could|will|would|shall|should|may|might|must)\b'
+scope: text
+timeout: 120
+setup: |
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.seq(x.word("nor"), x.ws(), x.is("subject_pronoun"), x.ws(), x.modal_with_errors()))
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    toks := m.toks
+    is := h.is
+    s := m.s
+    if s - 2 >= m.lo && is.whitespace(toks[s-1]) {
+      if is.subject_pronoun(toks[s-2]) { return undefined }
+      if s - 4 >= m.lo && is.noun(toks[s-2]) && is.whitespace(toks[s-3]) && is.possessive_determiner(toks[s-4]) {
+        return undefined
+      }
+    }
+    pron := toks[m.e-3]
+    modal := toks[m.e-1]
+    value := modal.t + " " + pron.t
+    if pron.t != "I" { value = h.match_case(value, scope[pron.b:modal.e]) }
+    return {begin: pron.b, end: modal.e, fix: value}
+  })

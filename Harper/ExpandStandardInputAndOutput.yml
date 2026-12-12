@@ -1,0 +1,25 @@
+---
+# Hand-written from Harper's ExpandStandardInputAndOutput phrase set: `stdin`,
+# `stdout` and `stderr` written out in full.
+#
+# The generated rule left word boundaries to Vale, and a regex counts `_` as a
+# letter: the `STDOUT` of `COMPOSE_STATUS_STDOUT` was never found. Harper's
+# words end at an underscore, a hyphen or a digit in front, so the boundaries
+# are spelled out here. A possessive is a different word to Harper, and so is
+# `stdout2`.
+#
+# Harper is Copyright (c) Automattic, Inc. and contributors,
+# licensed under the Apache License 2.0.
+# https://github.com/Automattic/harper
+extends: substitution
+message: "Use `standard input`, `standard output`, and `standard error` instead of `stdin`, `stdout`, and `stderr`"
+level: warning
+ignorecase: true
+matchcase: true
+nonword: true
+action:
+  name: replace
+swap:
+  '(?<![A-Za-z]|[A-Za-z][''’])stdin(?![A-Za-z0-9]|[''’][A-Za-z])': "standard input"
+  '(?<![A-Za-z]|[A-Za-z][''’])stdout(?![A-Za-z0-9]|[''’][A-Za-z])': "standard output"
+  '(?<![A-Za-z]|[A-Za-z][''’])stderr(?![A-Za-z0-9]|[''’][A-Za-z])': "standard error"

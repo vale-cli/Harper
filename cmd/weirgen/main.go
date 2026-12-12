@@ -115,7 +115,7 @@ func main() {
 			}
 
 			c, reason := compile(rule)
-			if c == nil || len(c.seqs) > 0 {
+			if c == nil || len(c.seqs) > 0 || startsMidWord(c) {
 				// What a phrase list cannot say, the matcher can.
 				name := rule.Name
 				if len(g.paths) > 1 {
@@ -747,6 +747,27 @@ func pattern(phrase string) string {
 	}
 
 	return b.String()
+}
+
+// startsMidWord reports whether one of a rule's phrases opens with the tail
+// of a contraction.
+//
+// Harper matches tokens, and `didn't` is one of them, so its `t he` -- a typo
+// for `the` -- is never found in "didn't he". A regex sees a word boundary
+// after the apostrophe and finds it there. Such a rule goes to the matcher,
+// which reads the same tokens Harper does.
+func startsMidWord(c *compiledRule) bool {
+	if c.rawSwaps {
+		return false
+	}
+	for _, s := range c.swaps {
+		first, _, _ := strings.Cut(s[0], " ")
+		switch strings.ToLower(first) {
+		case "t", "s", "d", "m", "ll", "re", "ve":
+			return true
+		}
+	}
+	return false
 }
 
 // nonword reports whether any token starts or ends on something other than a

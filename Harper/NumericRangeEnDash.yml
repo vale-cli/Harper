@@ -2,27 +2,36 @@
 # Hand-written from Harper's NumericRangeEnDash: a range of numbers takes an
 # en dash.
 #
-# The generated rule knew eight literal ranges, copied from Harper's test
-# sentences -- `12-14`, `5-10%` -- so it fired on those and nothing else. This
-# says what a range is instead.
-#
-# The lookarounds are Harper's `is_chained_numeric_form`: a number joined to a
-# dash on either side is a date or a version, `2026-03-18` or `1-2-3`, not a
-# range. Without them `12-14` matched inside `12-14-16`.
-#
-# The classes exclude a digit as well as a dash on each side. `\d+` backtracks,
-# so guarding only against the dash let `2026-03-18` match as `2026`-`0` with
-# the `3` left over -- past a guard that was only looking for a dash.
+# Harper matches a number, a hyphen or em dash, and a number, and reports the
+# dash. It skips a chain -- a number and a dash directly before the match, or
+# a dash and a number directly after, as in `2026-03-18` or `1-2-3` -- and a
+# CVE number. Nothing else is asked, so the `3-31` in `v0.8.3-31-gc0149372` is
+# a range to it: what follows is a dash and a word.
 #
 # Harper is Copyright (c) Automattic, Inc. and contributors,
 # licensed under the Apache License 2.0.
 # https://github.com/Automattic/harper
-extends: substitution
+extends: script
 message: "Use an en dash (–) in ranges of numbers. Ignore this if it is math."
 level: warning
-ignorecase: true
-nonword: true
-action:
-  name: replace
-swap:
-  '(?<![\p{L}\d.\-–—])(\d+(?:\.\d+)?)[-—](\d+(?:\.\d+)?)(?![\d\-–—])(?!\.\d)': "$1–$2"
+scope: text
+timeout: 120
+setup: |
+  text := import("text")
+  h := import("Harper/lib/harper")
+  x := h.x
+  expr := h.ready(x.seq(x.number(), x.any_of(x.punct("-"), x.punct("—")), x.number()))
+  dash := func(t) { return t.k == "p" && (t.t == "-" || t.t == "–" || t.t == "—") }
+script: |
+  matches := h.lint(scope, expr, {}, func(m) {
+    toks := m.toks
+    s := m.s
+    e := m.e
+    if s - 2 >= m.lo && dash(toks[s-1]) && toks[s-2].k == "n" { return undefined }
+    if e + 1 < m.hi && dash(toks[e]) && toks[e+1].k == "n" { return undefined }
+    if s - 2 >= m.lo && toks[s-1].t == "-" && toks[s-2].k == "w" && text.to_lower(toks[s-2].t) == "cve" {
+      return undefined
+    }
+    d := toks[s+1]
+    return {begin: d.b, end: d.e, fix: "–"}
+  })
